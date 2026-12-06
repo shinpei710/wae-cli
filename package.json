@@ -1,0 +1,25 @@
+{
+  "name": "dsh-wae-cli",
+  "version": "0.1.0",
+  "description": "Westwood mission-map editing tools and Agent Skill for DeepSeek Harness",
+  "type": "module",
+  "main": "./src/dsh/index.js",
+  "license": "GPL-3.0-or-later",
+  "repository": "github:shinpei710/wae-cli",
+  "keywords": ["dsh-plugin", "deepseek-harness", "red-alert-2", "yuris-revenge", "tiberian-sun"],
+  "engines": {
+    "node": ">=24.9.0",
+    "dsh": ">=0.2.2-rc.5 <0.3.0 || >=0.2.3-alpha.3 <0.2.4"
+  },
+  "files": [
+    "src/dsh/index.js",
+    "src/dsh/cordis.patch.yml",
+    ".agents/skills/wae-cli/SKILL.md",
+    "COPYING",
+    "LICENSE.txt"
+  ],
+  "scripts": {
+    "test": "node --test src/dsh/index.test.js"
+  },
+  "dsh": { "bundle": { "patch": "./src/dsh/cordis.patch.yml" } }
+}

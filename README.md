@@ -26,6 +26,38 @@ dotnet wae-cli.dll inspect mission-edited.map --game ra2 --trigger 01000000
 dotnet wae-cli.dll validate mission-edited.map --game ra2
 ```
 
+## Agent Skill 和 DeepSeek Harness
+
+### Agent Skill
+
+在 Codex 中打开本仓库时，项目级 [wae-cli Skill](.agents/skills/wae-cli/SKILL.md) 可自动发现。也可以把整个 `.agents/skills/wae-cli/` 目录复制到 Agent 使用的技能目录。使用支持 Agent Skills 的安装器时，可安装单个技能。
+
+```sh
+npx skills add shinpei710/wae-cli --skill wae-cli
+```
+
+解压便携包并安装 .NET 8 Runtime。把 `WAE_CLI_DLL` 指向 `wae-cli.dll` 的绝对路径，或者在调用 `dotnet` 时直接传入 DLL 路径。
+
+### DSH 插件
+
+使用 Node.js 24.9 或更新版本以及兼容的 DSH（包括 `0.2.2-rc.5` 和 `0.2.3-alpha.3`）。安装后，插件会加载同一份 Skill，并注册 `wae_inspect`、`wae_catalog`、`wae_patch_schema`、`wae_apply` 和 `wae_validate`。
+
+```sh
+dsh plugin --profile web add github:shinpei710/wae-cli
+export WAE_CLI_DLL="/absolute/path/to/wae-cli.dll"
+dsh --profile web
+```
+
+Windows PowerShell 可用 `$env:WAE_CLI_DLL = 'C:\path\to\wae-cli.dll'` 给启动 DSH 的进程设置路径。也可以将下一段附加到 `$DSH_HOME/profiles/web/cordis.patch.yml` 的 YAML 列表中。修改后重启 profile。
+
+```yaml
+- id: dsh-wae-cli
+  config:
+    dllPath: '/absolute/path/to/wae-cli.dll'
+```
+
+插件通过 DSH 的本地 Shell 执行器调用 CLI，沿用会话工作目录和沙盒策略。`wae_apply` 默认预演。写入时提供 `dry_run: false` 和新的 `output_path`。卸载使用 `dsh plugin --profile web remove dsh-wae-cli`。
+
 ## 游戏与 Mod
 
 | 参数 | 触发器定义 |
@@ -88,6 +120,7 @@ dotnet wae-cli.dll catalog --game yr --events ./mod/Events.ini --actions ./mod/A
 
 ```sh
 python3 src/MapEditorCli/tests/smoke.py dotnet src/MapEditorCli/bin/Release/net8.0/wae-cli.dll
+WAE_CLI_DLL="$PWD/src/MapEditorCli/bin/Release/net8.0/wae-cli.dll" npm test
 ```
 
 项目继承 WAE 的 GPL-3.0-or-later 许可证。CLI 与桌面编辑器复用固定宽度的触发动作解析及等距地图边界检查。WAE 的动作和事件定义通过项目资源嵌入。
