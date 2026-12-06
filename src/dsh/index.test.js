@@ -45,6 +45,8 @@ test('registers the bundled skill and dedicated tools, and uses the session poli
   assert.deepEqual([...host.tools.keys()], ['wae_inspect', 'wae_catalog', 'wae_validate', 'wae_patch_schema', 'wae_apply'])
   assert.equal(host.skills[0].name, 'wae-cli')
   assert.match(host.skills[0].content, /Preview, apply, and verify/)
+  assert.match(host.skills[0].content, /Package and playtest a campaign with video/)
+  assert.match(host.skills[0].content, /0xE000/)
   assert.equal((await host.call('wae_apply', { map_path: '--map.yrm', patch })).exitCode, 3)
   assert.equal(request.workdir, cwd)
   assert.equal(request.sandboxPolicy.sessionId, 'map-session')

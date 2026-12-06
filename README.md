@@ -38,6 +38,8 @@ npx skills add shinpei710/wae-cli --skill wae-cli
 
 解压便携包并安装 .NET 8 Runtime。把 `WAE_CLI_DLL` 指向 `wae-cli.dll` 的绝对路径，或者在调用 `dotnet` 时直接传入 DLL 路径。
 
+制作带过场视频的战役时，按 Skill 中的[战役打包与验收流程](.agents/skills/wae-cli/SKILL.md#package-and-playtest-a-campaign-with-video)配置独立入口、任务衔接和影片资源。流程收录了《失联频段》的实机经验，包括 Ares 菜单配置、Windows 启动参数和 Bink 静音排查。
+
 ### DSH 插件
 
 使用 Node.js 24.9 或更新版本以及兼容的 DSH（包括 `0.2.2-rc.5` 和 `0.2.3-alpha.3`）。安装后，插件会加载同一份 Skill，并注册 `wae_inspect`、`wae_catalog`、`wae_patch_schema`、`wae_apply` 和 `wae_validate`。
@@ -57,6 +59,8 @@ Windows PowerShell 可用 `$env:WAE_CLI_DLL = 'C:\path\to\wae-cli.dll'` 给启�
 ```
 
 插件通过 DSH 的本地 Shell 执行器调用 CLI，沿用会话工作目录和沙盒策略。`wae_apply` 默认预演。写入时提供 `dry_run: false` 和新的 `output_path`。卸载使用 `dsh plugin --profile web remove dsh-wae-cli`。
+
+做带视频的战役时，用 `wae_inspect` 查询 `Basic` 段的 `Brief`、`Win` 和 `NextScenario`，用 `wae_apply` 预演并写入地图，再用 `wae_validate` 校验结构。随后按插件加载的同一份 [Skill](.agents/skills/wae-cli/SKILL.md#package-and-playtest-a-campaign-with-video)打包独立入口，在目标游戏里确认过场有声、关卡衔接和结局播放。
 
 ## 游戏与 Mod
 

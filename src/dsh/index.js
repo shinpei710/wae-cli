@@ -109,7 +109,7 @@ export function apply(ctx, config = {}) {
     })
   }
 
-  tool('wae_inspect', 'Read a Westwood mission map summary, INI section, entry, or decoded trigger. Returns the source SHA-256.',
+  tool('wae_inspect', 'Read a Westwood mission map summary, INI section, entry, or decoded trigger. Use the Basic section for movie references and the next scenario. Returns the source SHA-256.',
     { ...mapOptions, section: text('INI section name.'), id: text('Entry key within section.'), trigger: text('Trigger ID.'), ...pageOptions },
     ['map_path'], (args, exec) => run([
       'inspect', ...flags(args, { ...mapFlags, ...pageFlags, section: '--section', id: '--id', trigger: '--trigger' }),
@@ -122,7 +122,7 @@ export function apply(ctx, config = {}) {
       'catalog', ...flags(args, { ...catalogFlags, ...pageFlags, kind: '--kind', id: '--id', query: '--query' }),
     ], exec))
 
-  tool('wae_validate', 'Validate a mission map and report structural and reference issues.',
+  tool('wae_validate', 'Validate a mission map and report structural and reference issues. Playtest campaign entries, scenario transitions, and movie playback in the target game.',
     mapOptions, ['map_path'], (args, exec) => run(['validate', ...flags(args, mapFlags), '--', args.map_path], exec))
 
   tool('wae_patch_schema', 'Read the WAE CLI JSON patch schema before creating a mission edit.',
