@@ -1,0 +1,3479 @@
+diff --git a/README.md b/README.md
+index 349b0c63112a764d15d269fe67ca5e125a3ade4a..6a65213cf5380bba660624decd963c7ceaee9e07 100644
+--- a/README.md
++++ b/README.md
+@@ -21,6 +21,8 @@ but with modernizations and changes to make the editor smoother and more efficie
+ 
+ Check out the [user manual](docs/Manual.md) for advanced tips and tricks for mapping with WAE.
+ 
++Use the [wae-cli CLI](src/MapEditorCli/README.md) to inspect and edit mission files from the command line.
++
+ ## State of the project
+ 
+ The editor includes practically all tools present in FS/FA2 and a significant number of
+diff --git a/docs/RA2-Campaign-Tool-Evaluation.md b/docs/RA2-Campaign-Tool-Evaluation.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..2188fd0111f2ce2399f6ba3ead124a6730292cc9
+--- /dev/null
++++ b/docs/RA2-Campaign-Tool-Evaluation.md
+@@ -0,0 +1,15 @@
++# 红警 2 战役地图工具选型
++
++2026 年 12 月 6 日核对 GitHub 的源码、发布和文档。按战役编辑范围、日常操作、对原版 RA2/YR 或 Mod 的适配，以及能否把文件编辑做成可验证的 CLI 评估。易用性结论来自功能和工作流对比，当前环境完成的是 Linux CLI 实测。
++
++| 项目 | 战役工作流 | 维护与自动化 | 结论 |
++| --- | --- | --- | --- |
++| CnCNet World-Altering Editor | 现代地图与任务编辑器。触发器图、任务小队、脚本、地形生成和灯光预览。新版 MCP 有成组提交的任务逻辑操作 | C#、.NET 8。稳定版 `v1.9.9.3` 发布于日本时间 2026-11-29，默认分支最新检视提交为 `1e8bbd5`。桌面版要求 Windows、DirectX | 综合 GUI 首选。已有格式模型、配置和自动化基础，最适合做本次 CLI。[项目](https://github.com/CnCNet/WorldAlteringEditor) · [发布](https://github.com/CnCNet/WorldAlteringEditor/releases/tag/v1.9.9.3) · [MCP 文档](https://github.com/CnCNet/WorldAlteringEditor/blob/master/docs/MCP-Scripting-API.md) |
++| handama/FA2sp HDM | 熟悉的 FinalAlert 2 工作流。触发器局部变量、小队路径点可跳转，支持 YR、Mental Omega、Red Resurrection 的打包配置 | `HE_1.5.3` 于 2026-10-01 加入 Lua 打开和保存地图。README 沿用了上游停更提示，HDM 自己在 2026-10-22 仍有提交。构建和运行依赖 32 位 Windows 宿主和注入式架构 | 现有中文 FA2 工作流或既有 Mod 配套仍适合 HDM。Lua 调用运行在宿主内，改成跨平台文件 CLI 的成本高。[项目](https://github.com/handama/FA2sp) · [HDM 发布](https://github.com/handama/FA2sp/releases/tag/HE_1.5.3) · [架构和打包配置](https://github.com/handama/FA2sp/blob/f2a461f1788b0ce0667a58ca69f1a931d8be946c/agents.md) |
++| EA FinalAlert 2 / FinalSun | 传统原版任务编辑流程。源码和 FAData.ini 可用来核对触发器、对象和地图格式 | GPL-3.0。仍以 Windows 桌面工具链为主，GitHub 仓库未发布 Releases | 格式兼容性参考。CLI 需要从旧 UI 架构抽出更多逻辑。[项目和构建](https://github.com/electronicarts/CNC_TS_and_RA2_Mission_Editor) · [FAData.ini](https://github.com/electronicarts/CNC_TS_and_RA2_Mission_Editor/blob/main/MissionEditor/data/FinalAlert2/FAData.ini) |
++| secsome/FA2sp Remastered | 基于 EA 发布的 FinalAlert 2 源码迁移 FA2sp 改进，保留原来的任务编辑方式 | 项目目标由注入切向原生源码，检视时没有 GitHub Release，默认分支最近代码提交为 2025-02-02 | 可用于考察经典编辑器的演进。这次选择 WAE 的任务模型和配置接口做 CLI。[项目](https://github.com/secsome/FA2sp_Remastered) · [提交](https://github.com/secsome/FA2sp_Remastered/commit/06ddcf452020d5eb402e1a7b78830f08cb0fff5d) |
++| Yuri0314/SmartAlert | WAE 的自然语言编辑分支，面向原版 RA2/YR 和 Mental Omega | 项目侧重在桌面编辑器内接入 LLM。检视时没有 GitHub Release | 可以对照自然语言交互设计。文件级命令和 Linux 自动化沿用 WAE 的开放模型。[项目](https://github.com/Yuri0314/SmartAlert) |
++| Starkku/MapTool | 批量改地块、覆盖物、对象和地形主题，可用转换配置跨地图迁移 | 已有 CLI，用于可重复的地图批处理 | 适合地块和对象批量转换。战役触发器、标签和任务链超出主要用途。[项目与命令示例](https://github.com/Starkku/MapTool) |
++| zzattack/ccmaps-net | 以渲染地图和生成预览为主，提供命令行方式 | 支持 RA2/YR 与 TS 系列地图。渲染需要对应游戏资源 | 适合作为预览环节的工具。[项目](https://github.com/zzattack/ccmaps-net) |
++
++本次实现从 WAE 的 `yr` 分支提交 `72b374d` 起步。CLI 共享 WAE 的触发动作格式与地图边界逻辑，引入 YR、RA2 和 TS 的触发器配置与 Mod 覆盖。已有 WAE MCP 连接 GUI 中打开的地图，本次 CLI 直接以文件为输入，提供 JSON 输出、补丁预演、引用检查和输出提交，可进入命令行 Agent 工作流。[WAE YR 基线](https://github.com/CnCNet/WorldAlteringEditor/tree/72b374d16d319f04f415a43aa19d1a726f7eac71) · [WAE MCP 工作流](https://github.com/CnCNet/WorldAlteringEditor/releases/tag/v1.9.9.3)
+diff --git a/src/MapEditorCli/Catalogs/TsActions.ini b/src/MapEditorCli/Catalogs/TsActions.ini
+new file mode 100644
+index 0000000000000000000000000000000000000000..12620f997851bd581cbc1f6038bf366ca184f7cc
+--- /dev/null
++++ b/src/MapEditorCli/Catalogs/TsActions.ini
+@@ -0,0 +1,934 @@
++; C&C World-Altering Editor (WAE)
++; https://github.com/CnCNet/WorldAlteringEditor
++
++; This file defines the trigger actions available in the map editor.
++; The sections are parsed in their order and the actions are
++; assigned internal indexes based on their order in this file.
++
++; Each action has a name, a description, and parameter types.
++; PnVariableAccess can mark a local variable parameter as Read or Write for the trigger graph.
++; A parameter needs a type specified for it to show up in the editor.
++; Currently available parameter types (go bash Rampa if you need something added):
++; Unused,
++; Unknown,
++; Number (6),
++; LocalVariable,
++; TeamType (7),
++; Building,
++; Aircraft,
++; Infantry,
++; Unit,
++; Movie (12),
++; Text (13),
++; Trigger (14),
++; Boolean (37),
++; Sound (16),
++; Theme (17),
++; Speech (18),
++; SuperWeapon (36),
++; Animation (25),
++; Particle (26),
++; VoxelAnim (30),
++; Waypoint (1),
++; WaypointZZ,
++; String,
++; GlobalVariable (35),
++; House (2)
++; Quarry,
++; Weapon,
++; SpotlightBehaviour,
++; RadarEvent,
++; StringTableEntry,
++; ComparisonType,
++; Color,
++
++; A trigger action can have up to 7 parameters. When defining types for these, they range from P1Type= to P7Type=.
++; If a trigger action takes a waypoint, typically the waypoint is P7 (this is why FinalSun has "uses waypoint" instead of P7 type).
++
++;0
++[NoAction]
++Name=No Action
++Description=This is a null action. It will do nothing and is equivalent to not having an action at all.
++
++;1
++[WinnerIs]
++Name=Winner Is
++Description=The winner will be forced to be the house specified. The game will end immediately. Typically, the player's house is specified.
++P2Type=HouseType
++
++;2
++[LoserIs]
++Name=Loser Is
++Description=The loser will be forced to be the house specified. The game will end immediately. Typically, the player's house is specified.
++P2Type=HouseType
++
++;3
++[ProductionBegins]
++Name=Production Begins
++Description=The computer's house (as specified) will begin production of units and structures.
++P2Type=HouseType
++
++;4
++[CreateTeam]
++Name=Create Team
++Description=Creates a team of the type specified. Recruits team members if possible or else makes the owner of the TeamType build the units from factories.
++P1Type=-1
++P2Type=TeamType
++
++;5
++[DestroyTeam]
++Name=Destroy Team
++Description=Destroys all instances of the team type specified. The units in those existing teams will remain and be available for recruiting into other teams.
++P1Type=-1
++P2Type=TeamType
++
++;6
++[AllToHunt]
++Name=All to Hunt
++Description=Forces all units, of the house specified, into 'hunt' mode. They will seek out and destroy their enemies.
++P2Type=HouseType
++
++;7
++[Reinforcement]
++Name=Reinforcement
++Description=Create a reinforcement of the specified team. The members of the team WILL be created magically by this action.
++P1Type=-1
++P2Type=TeamType
++
++;8
++[DropZoneFlare]
++Name=Drop Zone Flare
++Description=Display a drop zone flare at the waypoint specified. The map will also be revealed around that location.
++P7Type=WaypointZZ
++
++;9
++[FireSale]
++Name=Fire Sale
++Description=Cause all buildings of the specified house to be sold (for cash and prizes). Typically this is used in the final assault by the computer.
++P2Type=HouseType
++
++;10
++[PlayMovie]
++Name=Play Movie
++Description=Displays the specified movie (full screen). The game is paused while this occurs and resumes normally after it completes.
++P2Type=Movie
++
++;11
++[TextTrigger]
++Name=Text Trigger
++Description=Displays a text message. Vinifera adds optional customization of color and duration, and allows placeholders like {{g_variableName}} or {{l_variableName}} to be replaced with global or local variable values. Duration is in real-time seconds and unaffected by game speed.
++P2Type=Text
++P3Type=Color
++P3Name=Color (Vinifera)
++P4Type=Number
++P4Name=Duration (Vinifera)
++
++;12
++[DestroyTrigger]
++Name=Destroy Trigger
++Description=Destroy all current instances of the trigger type specified. This does not prevent future instances of that trigger >from being created.
++P1Type=-2
++P2Type=Trigger
++
++;13
++[AutocreateBegins]
++Name=Autocreate Begins
++Description=Initiates autocreate for the house specified. This will cause the computer's house to build autocreate teams as it sees fit.
++P2Type=HouseType
++
++;14
++[ChangeHouse]
++Name=Change House
++Description=Changes owning house to the one specified for attached objects.
++P2Type=HouseType
++
++;15
++[AllowWin]
++Name=Allow Win
++Description=Not functional in Tiberian Sun and Yuri's Revenge. In Red Alert 1, removes one 'blockage' from allowing the player to win. The blockage number is equal the number of triggers created that have this action.
++
++;16
++[RevealAllMap]
++Name=Reveal All Map
++Description=Reveals the entire map to all players.
++
++;17
++[RevealAroundWaypoint]
++Name=Reveal Around Waypoint
++Description=Reveals a region of the map to the player around the waypoint specified.
++P2Type=Waypoint
++P3Type=Number
++P3Name=Reveal Radius (Vinifera)
++P4Type=Number
++P4Name=Ignore Elevation (Vinifera)
++P4PresetOptions=0 No,1 Yes
++
++;18
++[RevealZoneOfWaypoint]
++Name=Reveal Zone of Waypoint
++Description=Reveals all cells that share the same zone as the waypoint specified. This yields some wierd results. Use with caution.
++P2Type=Waypoint
++
++;19
++[PlaySound]
++Name=Play Sound
++Description=Plays the sound effect specified. Use numbers from Sounds.ini.
++P2Type=Sound
++
++;20
++[PlayMusicTheme]
++Name=Play Music Theme
++Description=Plays the specified music track. Tracks are listed in Theme.ini.
++P2Type=Theme
++
++;21
++[PlaySpeech]
++Name=Play Speech
++Description=Plays the speech sound specified.
++P2Type=Speech
++
++;22
++[ForceTrigger]
++Name=Force Trigger
++Description=Force all triggers of this specified type to spring regardless of what its event flags may indicate.
++P1Type=-2
++P2Type=Trigger
++
++;23
++[TimerStart]
++Name=Timer Start
++Description=Start the global mission timer.
++
++;24
++[TimerStop]
++Name=Timer Stop
++Description=Stop the global mission timer.
++
++;25
++[TimerExtend]
++Name=Timer Extend
++Description=Extend the global mission timer by the time specified (in seconds, at 15 FPS).
++P2Type=Number
++
++;26
++[TimerShorten]
++Name=Timer Shorten
++Description=Short the global mission timer by the time specified (in seconds, at 15 FPS). It can never be reduced below 'zero' time.
++P2Type=Number
++
++;27
++[TimerSet]
++Name=Timer Set
++Description=Set the global mission timer to the value specified (in seconds, at 15 FPS).
++P2Type=Number
++
++;28
++[GlobalSet]
++Name=Global Set
++Description=Set the global flag. Global variables are named in the file rules.ini. Global flags can be either 'on/set/true' or 'off/clear/false'.
++P2Type=GlobalVariable
++
++;29
++[GlobalClear]
++Name=Global Clear
++Description=Clear the global flag. Global variables are named in the file rules.ini. Global flags can either be 'on/set/true' or 'off/clear/false'.
++P2Type=GlobalVariable
++
++;30
++[AutoBaseBuilding]
++Name=Auto Base Building
++Description=Initialize the computer skirmish mode build control to either 'on' or 'off' state. When 'on' the computer takes over as if it were in skirmish mode. (gs make sure he has a con yard)
++P2Type=Boolean
++
++;31
++[GrowShroudOneStep]
++Name=Grow Shroud One Step
++Description=Increase the shroud darkness by one step (cell).
++
++;32
++[DestroyAttachedObject]
++Name=Destroy Attached Object
++Description=Destroy any buildings, bridges, or units that this trigger is attached to.
++
++;33
++[Add1TimeSpecialWeapon]
++Name=Add One-Time Special Weapon
++Description=Add a one-shot special weapon (as indicated) to the trigger's house.
++P2Type=SuperWeapon
++
++;34
++[AddRepeatingSpecialWeapon]
++Name=Add Repeating Special Weapon
++Description=Add a permanent special weapon (as indicated) to the trigger's house.
++P2Type=SuperWeapon
++
++;35
++[PreferredTarget]
++Name=Preferred Target
++Description=Specify what the trigger's house should use as its preferred target when using special weapon attacks.
++P2Type=Quarry
++
++;36
++[AllChangeHouse]
++Name=All Change House
++Description=All objects of the trigger owner's house change ownership to specified house.
++P2Type=HouseType
++
++;37
++[MakeAlly]
++Name=Make Ally
++Description=Cause this trigger's house to ally with the specified house, and the specified house to ally with this trigger's house (two-way alliance).
++P2Type=HouseType
++
++;38
++[MakeEnemy]
++Name=Make Enemy
++Description=Cause this trigger's house to un-ally (declare war) with the house specified.
++P2Type=HouseType
++
++;39
++[ChangeZoomLevel]
++Name=Change Zoom Level
++Description=Changes the zoom out level of the player's radar map.  Use 1 for normal view, 2 for zoomed out.
++P2Type=Number
++
++;40
++[ResizePlayerView]
++Name=Resize Player View
++Description=Changes the player's viewing rectangle area in the map. Enter as: x, y, w, h where x, y gives the upper left corner and w, h give the width and height.
++P3Type=Number
++P3Name=Left
++P4Type=Number
++P4Name=Top
++P5Type=Number
++P5Name=Width
++P6Type=Number
++P6Name=Height
++
++;41
++[PlayAnimAt]
++Name=Play Anim at
++Description=Plays the specified anim in the specified cell. Use index from [Animations] section in rules.ini.
++P2Type=Animation
++P7Type=WaypointZZ
++
++;42
++[DoExplosionAt]
++Name=Do Explosion at
++Description=Creates an explosion at the specified waypoint using the specified weapon's warhead. Uses 0-based index from game's internal WeaponTypes list. The provided list only includes items from the [Weapons] section in rules.ini.
++P2Type=Weapon
++P7Type=WaypointZZ
++
++;43
++[CreateVoxelAnimAt]
++Name=Create VoxelAnim at
++Description=Creates a VoxelAnim (uses 0-based index from VoxelAnims list) at the specified waypoint. Also plays EVA speech Meteor storm approaching.
++P2Type=VoxelAnim
++P7Type=WaypointZZ
++
++;44
++[IonStormStart]
++Name=Ion Storm Start
++Description=Starts an ion storm sequence to run for the specified number of game frames.
++P2Type=Number
++
++;45
++[IonStormStop]
++Name=Ion Storm Stop
++Description=End an Ion storm in progress.
++
++;46
++[LockInput]
++Name=Lock Input
++Description=Disables user input.
++
++;47
++[UnlockInput]
++Name=Unlock Input
++Description=Enables user input.
++
++;48
++[CenterCameraAtWaypoint]
++Name=Center Camera at Waypoint
++Description=Moves the tactical view to a specified waypoint with the given speed (0-4). Vinifera allows specifying a negative number to make the camera instantly jump to the waypoint.
++P2Type=Number
++P2Name=Camera speed (-1 to 4)
++P2PresetOptions=-1 Instant (Vinifera),0 Very Slow,1 Slow,2 Medium,3 Fast,4 Very Fast
++P7Type=WaypointZZ
++
++;49
++[ZoomIn]
++Name=Zoom In
++Description=Zooms the tactical map in.
++
++;50
++[ZoomOut]
++Name=Zoom Out
++Description=Zooms the tactical map out.
++
++;51
++[ReshroudMap]
++Name=Reshroud Map
++Description=Reshrouds the entire map for all players.
++
++;52
++[ChangeSpotlightBehavior]
++Name=Change Spotlight Behavior
++Description=Changes the way a building's spotlight behaves. Attach this trigger to a building that casts a spotlight. 0=No Spotlight, 1=Rules.ini settings (affected by direction), 2=Circle and 3=Follow Unit in Spotlight.
++P2Type=SpotlightBehaviour
++
++;53
++[EnableTrigger]
++Name=Enable Trigger
++Description=Enables the target trigger.
++P1Type=-2
++P2Type=Trigger
++
++;54
++[DisableTrigger]
++Name=Disable Trigger
++Description=Disables the target trigger.
++P1Type=-2
++P2Type=Trigger
++
++;55
++[CreateRadarEvent]
++Name=Create Radar Event
++Description=Creates a radar event at the specified waypoint. 0 = red - won't spawn if one is already on the radar, 1 = green, 2 = green, 3 = red, 4 = same as 0, 5 = yellow - won't spawn if one is already on the radar, 6 = yellow - stays on the radar forever
++P2Type=RadarEvent
++P2PresetOptions=0 red - one only,1 green,2 green,3 red,4 red - one only,5 yellow - one only,6 - yellow permanent
++P7Type=WaypointZZ
++
++;56
++[LocalSet]
++Name=Local Set
++Description=Set the local flag. Local variable can be either 'on/set/true' or 'off/clear/false'.
++P2Type=LocalVariable
++P2VariableAccess=Write
++
++;57
++[LocalClear]
++Name=Local Clear
++Description=Clear the local flag. Local variables can either be 'on/set/true' or 'off/clear/false'.
++P2Type=LocalVariable
++P2VariableAccess=Write
++
++;58
++[MeteorShowerAt]
++Name=Meteor Shower At
++Description=Creates a meteor shower around the specified waypoint. Shower size 0-3.
++P2Type=Number
++P2Name=Shower size (0-3)
++P2PresetOptions=0 Small,1 Medium,2 Large,3 Huge
++P7Type=WaypointZZ
++
++;59
++[ReduceTiberiumAt]
++Name=Reduce Tiberium At
++Description=Reduces Tiberium at the specified waypoint.
++P2Type=Waypoint
++
++;60
++[SellBuilding]
++Name=Sell Building
++Description=Sells the building attached to this trigger.
++
++;61
++[TurnOffBuilding]
++Name=Turn Off Building
++Description=Turn off building attached to this trigger.
++
++;62
++[TurnOnBuilding]
++Name=Turn On Building
++Description=Turn on building attached to this trigger.
++
++;63
++[Apply100DamageAt]
++Name=Apply 100 Damage at
++Description=Applies 100 points of HE damage at waypoint location. Also destroys any bridge existing on the waypoint.
++P2Type=Waypoint
++
++;64
++[LightFlash(Small)At]
++Name=Light Flash (Small) at
++Description=Shows a small light flash at waypoint location.
++P2Type=Waypoint
++
++;65
++[LightFlash(Medium)At]
++Name=Light Flash (Medium) at
++Description=Shows a medium light flash at waypoint location.
++P2Type=Waypoint
++
++;66
++[LightFlash(Large)At]
++Name=Light Flash (Large) at
++Description=Shows a large light flash at waypoint location.
++P2Type=Waypoint
++
++;67
++[AnnounceWin]
++Name=Announce Win
++Description=Announce that player has won.
++
++;68
++[AnnounceLose]
++Name=Announce Lose
++Description=Announce that player has lost.
++
++;69
++[ForceEnd]
++Name=Force End
++Description=Force end of scenario.
++
++;70
++[DestroyTag]
++Name=Destroy Tag
++Description=Destroy tag and all attached triggers.
++P1Type=-3
++P2Type=Tag
++
++;71
++[SetAmbientStep]
++Name=Set Ambient Step
++Description=Sets ambient light change step value. Input a decimal number (usually from 0.05 to 0.1).
++P2Type=Float
++
++;72
++[SetAmbientRate]
++Name=Set Ambient Rate
++Description=Sets ambient light change rate. Input a decimal number (usually from 0.3 to 0.8).
++P2Type=Float
++
++;73
++[SetAmbientLight]
++Name=Set Ambient Light
++Description=Fades ambient light to new lighting level. Use numbers between 0 and 100.
++P2Type=Number
++
++;74
++[AITriggersBegin]
++Name=AI Triggers Begin
++Description=Start AI triggers for specified house.
++P2Type=HouseType
++
++;75
++[AITriggersStop]
++Name=AI Triggers Stop
++Description=Stop AI triggers for specified house.
++P2Type=HouseType
++
++;76
++[RatioOfAITriggerTeams]
++Name=Ratio of AI Trigger Teams
++Description=Specify AI percentage of teams created for AI triggers (100 = all for AI trigger teams, 0 = all for regular teams).
++P2Type=Number
++
++;77
++[RatioOfTeamAircraft]
++Name=Ratio of Team Aircraft
++Description=Specify AI percentage of aircraft created for teams (100 = all for teams, 0 = all random).
++P2Type=Number
++
++;78
++[RatioOfTeamInfantry]
++Name=Ratio of Team Infantry
++Description=Specify AI percentage of infantry created for teams (100 = all for teams, 0 = all random).
++P2Type=Number
++
++;79
++[RatioOfTeamUnits]
++Name=Ratio of Team Units
++Description=Specify AI percentage of units created for teams (100 = all for teams, 0 = all random).
++P2Type=Number
++
++;80
++[ReinforcementAtWaypoint]
++Name=Reinforcement At Waypoint
++Description=Create reinforcement team at special waypoint location. The units will appear at this point. Magical-poof style.
++P1Type=-1
++P2Type=TeamType
++P7Type=WaypointZZ
++
++;81
++[WakeupSelf]
++Name=Wakeup Self
++Description=Breaks out of sleep or harmless mode so as to enter guard mode.
++
++;82
++[WakeUpAllSleepers]
++Name=Wake up All Sleepers
++Description=Breaks all units out of sleep mode of the trigger owner's house.
++
++;83
++[WakeUpAllHarmless]
++Name=Wake up All Harmless
++Description=Breaks all out of harmless mode of the trigger owner's house.
++
++;84
++[WakeUpGroup]
++Name=Wake up Group
++Description=Wakeup all units of specified group of the trigger owner's house.
++P2Type=Number
++
++;85
++[VeinGrowth]
++Name=Vein Growth
++Description=Control if veins grow or not.
++P2Type=Boolean
++
++;86
++[TiberiumGrowth]
++Name=Tiberium Growth
++Description=Control if Tiberium grows or not.
++P2Type=Boolean
++
++;87
++[IceGrowth]
++Name=Ice Growth
++Description=Control if ice grows or not.
++P2Type=Boolean
++
++;88
++[ParticleSystemAnimAt]
++Name=ParticleSystem Anim at
++Description=Show particle animation at waypoint location.
++P2Type=ParticleSystem
++P7Type=WaypointZZ
++
++;89
++[RemoveParticleSystemAnimAt]
++Name=Remove ParticleSystem Anim at
++Description=Delete particle anims at specified waypoint location.
++P7Type=WaypointZZ
++
++;90
++[LightningStrikeAt]
++Name=Lightning Strike at
++Description=A single Ion Storm lightning strike at waypoint.
++P7Type=WaypointZZ
++
++;91
++[GoBerzerk]
++Name=Go Berzerk
++Description=Attached object (cyborg) goes berzerk.
++
++;92
++[ActivateFirestormDefense]
++Name=Activate Firestorm Defense
++Description=Turns on a house's firestorm defense.
++
++;93
++[DeactivateFirestormDefense]
++Name=Deactivate Firestorm Defense
++Description=Turns off a house's firestorm defense.
++
++;94
++[IonCannonStrike]
++Name=Ion Cannon Strike
++Description=Fires Ion-Cannon at waypoint specified.
++P7Type=WaypointZZ
++
++;95
++[NukeStrike]
++Name=Nuke Strike
++Description=Fires Nuke at waypoint specified from nearest edge.
++P7Type=WaypointZZ
++
++;96
++[ChemicalMissileStrike]
++Name=Chemical Missile Strike
++Description=Fires Chemical missile at waypoint specified.
++P7Type=WaypointZZ
++
++;97
++[ToggleTrainCargo]
++Name=Toggle Train Cargo
++Description=Toggles state of cargo train dropping crate.
++
++;98
++[PlaySoundEffectRandom]
++Name=Play Sound Effect (Random)
++Description=Plays sound effect at random waypoint. Rules of action 19 apply.
++P2Type=Sound
++
++;99
++[PlaySoundEffectAtWaypoint]
++Name=Play Sound Effect at Waypoint
++Description=Plays sound effect specified at waypoint specified. Rules of action 19 apply.
++P2Type=Sound
++P7Type=WaypointZZ
++
++;100
++[PlayIngameMovie]
++Name=Play Ingame Movie
++Description=Displays the specified movie ingame. Player still has control of interface and units.
++P2Type=Movie
++
++;101
++[FlashTeam]
++Name=Flash Team
++Description=Flashes all members of a TeamType for the specified number of frames.
++P1Type=-4
++P2Type=TeamType
++P7Type=Number
++
++;102
++[DisableSpeech]
++Name=Disable Speech
++Description=Disables EVA announcements.
++
++;103
++[EnableSpeech]
++Name=Enable Speech
++Description=Enables EVA announcements.
++
++;104
++[SetGroup]
++Name=Set Group
++Description=Assigns all attached objects to the given Group number.
++P2Type=Number
++
++;105
++[TalkBubble]
++Name=Talk Bubble
++Description=Displays talk bubble over each member of the specified TeamType.
++P1Type=-4
++P2Type=TeamType
++P7Type=Number
++P7Name=Frame
++
++;106
++[GiveCredits]
++Name=Give Credits (ts-patches)
++Description=Give credits to a specific house.
++P2Type=HouseType
++P3Type=Number
++
++;107
++[EnableShortGame]
++Name=Enable Short Game (ts-patches)
++Description=Enables the Short Game option. Will NOT automatically kill players that have no buildings when this is enabled.
++
++;108
++[DisableShortGame]
++Name=Disable Short Game (ts-patches)
++Description=Disables the Short Game option.
++
++;109
++[CreateBuildingAt]
++Name=Create Building At (Vinifera)
++Description=Places a building to given waypoint position.
++P2Type=HouseType
++P3Type=Building
++P4Type=Boolean
++P4Name=Force placement
++P4PresetOptions=0 No,1 Yes
++P7Type=WaypointZZ
++
++;110
++[ForceSurrender]
++Name=Force Surrender (ts-patches)
++Description=Force the specified house to surrender and blow up everything they own. Use house indexes 50 to 57 for multiplayer houses.
++P2Type=HouseType
++
++;111
++[PromoteVeterancy]
++Name=Promote Veterancy (ts-patches)
++Description=Promote the veterancy of the attached team.
++
++;112
++[EnableAllyReveal]
++Name=Enable AllyReveal (ts-patches)
++Description=Enables AllyReveal (in Rules.ini AudioVisual section) logic, allowing allied houses to reveal shroud for each other.
++
++;113
++[DisableAllyReveal]
++Name=Disable AllyReveal (ts-patches)
++Description=Disables AllyReveal (in Rules.ini AudioVisual section) logic, preventing allied houses from revealing shroud for each other.
++
++;114
++[CreateAutoSave]
++Name=Create Auto-Save (ts-patches)
++Description=Makes the game create an auto-save if auto-saves are enabled for the current game session.
++
++;115
++[EraseAttachedObject]
++Name=Erase Attached Object (ts-patches)
++Description=Erase any buildings or units that this trigger is attached to. Erasing means that the objects are silently removed from the game world without any explosions or other effects. Use "Destroy attached object" if you want to destroy the object normally.
++
++;116
++[AssignMissionToAllUnits]
++Name=Assign Mission To All Units (ts-patches)
++Description=Assigns the specific mission to all units of the trigger's house.
++P2Type=Number
++
++;117
++[MakeAllyOneWay]
++Name=Make Ally (One-Way) (ts-patches)
++Description=Cause this trigger's house to make a one-sided alliance with the specified house. NOTE: This action only creates a one-way alliance, iow. the specified house remains hostile to the trigger's house! Use the regular Make Ally action if you want a regular two-way alliance.
++P2Type=HouseType
++
++;118
++[MakeEnemyOneWay]
++Name=Make Enemy (One-Way) (Vinifera)
++Description=Cause this trigger's house to break a one-sided alliance with the specified house. NOTE: This action only breaks a one-way alliance, iow. the specified house remains allied to the trigger's house! Use the regular Make Enemy action if you want a regular two-way war.
++P2Type=HouseType
++
++;119
++[ModifyGlobalByConstant]
++Name=Modify Global By Constant (Vinifera)
++Description=Modifies a global variable using a constant and a specified operation.
++P2Type=GlobalVariable
++P3Type=Number
++P3Name=Operation Type
++P3PresetOptions=0 Assign,1 Add,2 Subtract,3 Multiply,4 Divide,5 Modulo,6 Negate,7 Left Shift,8 Right Shift,9 Not,10 Xor,11 Or,12 And,13 Max,14 Min
++P4Type=Number
++P4Name=Constant Value
++
++;120
++[ModifyGlobalByGlobal]
++Name=Modify Global By Global (Vinifera)
++Description=Modifies a global variable using another global variable and a specified operation.
++P2Type=GlobalVariable
++P3Type=Number
++P3Name=Operation Type
++P3PresetOptions=0 Assign,1 Add,2 Subtract,3 Multiply,4 Divide,5 Modulo,6 Negate,7 Left Shift,8 Right Shift,9 Not,10 Xor,11 Or,12 And,13 Max,14 Min
++P4Type=GlobalVariable
++
++;121
++[ModifyGlobalByLocal]
++Name=Modify Global By Local (Vinifera)
++Description=Modifies a global variable using a local variable and a specified operation.
++P2Type=GlobalVariable
++P3Type=Number
++P3Name=Operation Type
++P3PresetOptions=0 Assign,1 Add,2 Subtract,3 Multiply,4 Divide,5 Modulo,6 Negate,7 Left Shift,8 Right Shift,9 Not,10 Xor,11 Or,12 And,13 Max,14 Min
++P4Type=LocalVariable
++P4VariableAccess=Read
++
++;122
++[IncrementGlobal]
++Name=Increment Global (Vinifera)
++Description=Increments a global variable by 1.
++P2Type=GlobalVariable
++
++;123
++[DecrementGlobal]
++Name=Decrement Global (Vinifera)
++Description=Decrements a global variable by 1.
++P2Type=GlobalVariable
++
++;124
++[ModifyLocalByConstant]
++Name=Modify Local By Constant (Vinifera)
++Description=Modifies a local variable using a constant and a specified operation.
++P2Type=LocalVariable
++P2VariableAccess=Write
++P3Type=Number
++P3Name=Operation Type
++P3PresetOptions=0 Assign,1 Add,2 Subtract,3 Multiply,4 Divide,5 Modulo,6 Negate,7 Left Shift,8 Right Shift,9 Not,10 Xor,11 Or,12 And,13 Max,14 Min
++P4Type=Number
++P4Name=Constant Value
++
++;125
++[ModifyLocalByGlobal]
++Name=Modify Local By Global (Vinifera)
++Description=Modifies a local variable using a global variable and a specified operation.
++P2Type=LocalVariable
++P2VariableAccess=Write
++P3Type=Number
++P3Name=Operation Type
++P3PresetOptions=0 Assign,1 Add,2 Subtract,3 Multiply,4 Divide,5 Modulo,6 Negate,7 Left Shift,8 Right Shift,9 Not,10 Xor,11 Or,12 And,13 Max,14 Min
++P4Type=GlobalVariable
++
++;126
++[ModifyLocalByLocal]
++Name=Modify Local By Local (Vinifera)
++Description=Modifies a local variable using another local variable and a specified operation.
++P2Type=LocalVariable
++P2VariableAccess=Write
++P3Type=Number
++P3Name=Operation Type
++P3PresetOptions=0 Assign,1 Add,2 Subtract,3 Multiply,4 Divide,5 Modulo,6 Negate,7 Left Shift,8 Right Shift,9 Not,10 Xor,11 Or,12 And,13 Max,14 Min
++P4Type=LocalVariable
++P4VariableAccess=Read
++
++;127
++[IncrementLocal]
++Name=Increment Local (Vinifera)
++Description=Increments a local variable by 1.
++P2Type=LocalVariable
++P2VariableAccess=Write
++
++;128
++[DecrementLocal]
++Name=Decrement Local (Vinifera)
++Description=Decrements a local variable by 1.
++P2Type=LocalVariable
++P2VariableAccess=Write
++
++;129
++[RandomGlobal]
++Name=Random Number to Global (Vinifera)
++Description=Stores a random number between Min and Max into a global variable.
++P2Type=GlobalVariable
++P3Type=Number
++P3Name=Min Value
++P4Type=Number
++P4Name=Max Value
++
++;130
++[RandomLocal]
++Name=Random Number to Local (Vinifera)
++Description=Stores a random number between Min and Max into a local variable.
++P2Type=LocalVariable
++P2VariableAccess=Write
++P3Type=Number
++P3Name=Min Value
++P4Type=Number
++P4Name=Max Value
++
++;131
++[PrintGlobal]
++Name=Print Global (Vinifera)
++Description=Displays the current value of a global variable as a message.
++P2Type=GlobalVariable
++
++;132
++[PrintLocal]
++Name=Print Local (Vinifera)
++Description=Displays the current value of a local variable as a message.
++P2Type=LocalVariable
++P2VariableAccess=Read
++
++;133
++[EnableTemplatedText]
++Name=Enable Templated Text (Vinifera)
++Description=Displays a line of text with variable substitution. Placeholders like {{g_variableName}} or {{l_variableName}} are replaced with global or local variable values. Color -1 uses the player's house color.
++P2Type=Text
++P3Type=Number
++P3Type=Color
++
++;134
++[DisableTemplatedText]
++Name=Disable Templated Text (Vinifera)
++Description=Removes the currently active templated text from the screen.
++
++;135
++[AdjustHouseModifier]
++Name=Adjust House Modifier (Vinifera)
++Description=Adjusts a house's stat modifier by given percentage.
++P2Type=Number
++P2Name=Modifier
++P2PresetOptions=0 Firepower,1 Armor,2 Groundspeed,3 Airspeed,4 Rate of Fire,5 Cost,6 Build Time
++P3Type=Number
++
++;136
++[ApplyIronCurtain]
++Name=Apply Iron Curtain (Vinifera)
++Description=Applies Iron Curtain to attached objects. Can optionally skip Iron Curtain availability checks.
++P2Type=Boolean
++P2Name=Check availability
++P2PresetOptions=0 Yes,1 No
+diff --git a/src/MapEditorCli/Catalogs/TsEvents.ini b/src/MapEditorCli/Catalogs/TsEvents.ini
+new file mode 100644
+index 0000000000000000000000000000000000000000..58ef88398f972c6a0fc2516f9cd83f576033e62e
+--- /dev/null
++++ b/src/MapEditorCli/Catalogs/TsEvents.ini
+@@ -0,0 +1,566 @@
++; C&C World-Altering Editor (WAE)
++; https://github.com/CnCNet/WorldAlteringEditor
++
++; This file defines the trigger event conditions available in the map editor.
++; The sections are parsed in their order and the events are
++; assigned internal indexes based on their order in this file.
++
++; Each event has a name, a description, and parameter types.
++; A parameter needs a type specified for it to show up in the editor.
++; Currently available parameter types (go bash Rampa if you need something added):
++; Unused,
++; Unknown,
++; Number,
++; LocalVariable,
++; TeamType,
++; Techno,
++; Building,
++; Aircraft,
++; Infantry,
++; Unit,
++; Movie,
++; Text,
++; Trigger,
++; Boolean,
++; Sound,
++; Theme,
++; Speech,
++; SuperWeapon,
++; Animation,
++; Particle,
++; Waypoint,
++; String,
++; GlobalVariable,
++; House
++; Quarry,
++; Weapon,
++; SpotlightBehaviour,
++; RadarEvent,
++; VoxelAnim,
++; StringTableEntry,
++; ComparisonType,
++; Color,
++
++;0
++[NoEvent]
++Name=No Event
++Description=This is a null event. There is no need to ever use this in a real trigger.
++
++;1
++[EnteredBy]
++Name=Entered By
++Description=Triggers when any infantry or vehicle of given house enters an attached building or celltag. You can use -1 to mean "any house". With Vinifera, you can use -4 to mean "any human player house".
++P2Type=HouseType
++
++;2
++[SpiedUpon]
++Name=Spied Upon
++Description=Triggers when a spy has entered an attached building.
++
++;3
++[ThievedBy]
++Name=Thieved By
++Description=Triggers when a thief steals money from the specified house.
++Available=no ; thieves don't work
++P2Type=HouseType
++
++;4
++[DiscoveredByPlayer]
++Name=Discovered by Player
++Description=Triggers when an attached object has been discovered by the player. Discovered means revealed from under the shroud. Do not use this in multiplayer maps as the shroud is not synchronized between players.
++
++;5
++[HouseDiscovered]
++Name=House Discovered
++Description=Triggers when the specified house has any of its units or buildings discovered by the player. Discovered means revealed from under the shroud. Do not use this in multiplayer maps as the shroud is not synchronized between players.
++P2Type=HouseType
++
++;6
++[AttackedByAnyHouse]
++Name=Attacked by Any House
++Description=Triggers when an attached object is attacked in some manner. Incidental damage or friendly fire does not count.
++
++;7
++[DestroyedByAnyHouse]
++Name=Destroyed by Any House
++Description=Triggers when the attached object has been destroyed. Destroyed by incidental damage or friendly fire doesn't count. In most cases it's recommended to use event 48 'Destroyed by anything' instead.
++
++;8
++[AnyEvent]
++Name=Any Event
++Description=When used alone, it will force the trigger to spring immediately. Bug: Known to have a glitch of catching or overriding some other event occurring at the same time on map start.
++
++;9
++[AllUnitsDestroyed]
++Name=All Units Destroyed
++Description=Triggers when all units of the specified house have been destroyed. Typically used for end of game conditions. Does not include civilian objects.
++P2Type=HouseType
++
++;10
++[AllBuildingsDestroyed]
++Name=All Buildings Destroyed
++Description=Triggers when all buildings of the specified house have been destroyed. Typically used for end of game conditions.
++P2Type=HouseType
++
++;11
++[AllDestroyed]
++Name=All Objects Destroyed
++Description=Triggers when all objects owned by the specified house have been destroyed. Typically used for end of game conditions.
++P2Type=HouseType
++
++;12
++[CreditsExceed]
++Name=Credits Exceed
++Description=Triggers when the house (of this trigger) credit total exceeds this specified amount.
++P2Type=Number
++
++;13
++[ElapsedTime]
++Name=Elapsed Time
++Description=Triggers when the elapsed time (in seconds, at 15 FPS) has expired. This time is initialized when the trigger is created. Timer is reset whenever trigger is sprung again when trigger is set to repeat.
++P2Type=Number
++
++;14
++[TimerExpired]
++Name=Timer Expired
++Description=Triggers when the global mission timer (as displayed on the screen) has reached zero.
++
++;15
++[DestroyedBuildings]
++Name=Destroyed, Buildings, #
++Description=Triggers when the number of buildings, owned by the trigger's specified house, have been destroyed.
++P2Type=Number
++
++;16
++[DestroyedUnits]
++Name=Destroyed, Units, #
++Description=Triggers when the number of units, owned by the trigger's specified house, have been destroyed.
++P2Type=Number
++
++;17
++[NoFactoriesLeft]
++Name=No Factories Left
++Description=Triggers when there are no factories left for the house specified in the trigger.
++
++;18
++[CiviliansEvacuated]
++Name=Civilians Evacuated
++Description=Triggers when civilians have been evacuated (left the map).
++
++;19
++[BuiltBuildingType]
++Name=Built Building Type
++Description=When the trigger's house builds the building type specified, then this event will spring.
++P2Type=Building
++
++;20
++[BuiltUnitType]
++Name=Built Unit Type
++Description=When the trigger's house builds the unit type specified, then this event will spring.
++P2Type=Unit
++
++;21
++[BuiltInfantryType]
++Name=Built Infantry Type
++Description=When the trigger's house builds the infantry type specified, then this event will spring.
++P2Type=Infantry
++
++;22
++[BuiltAircraftType]
++Name=Built Aircraft Type
++Description=When the trigger's house builds the aircraft type specified, then this event will spring.
++P2Type=Aircraft
++
++;23
++[TeamLeavesMap]
++Name=Team Leaves Map
++Description=Triggers when the specified team leaves the map. If the team is destroyed, it won't trigger. If all but one member is destroyed and that last member leaves the map, it WILL spring.
++P1Type=-1
++P2Type=TeamType
++
++;24
++[ZoneEntryBy]
++Name=Zone Entry By
++Description=Triggers when a unit of the specified house enters the same CellTag zone that this trigger is attached to.
++P2Type=HouseType
++
++;25
++[CrossesHorizontalLine]
++Name=Crosses Horizontal Line
++Description=Triggers when a unit of the specified house crosses the horizontal line as indicated by the location of this trigger. This trigger must be placed in a cell.
++P2Type=HouseType
++
++;26
++[CrossesVerticalLine]
++Name=Crosses Vertical Line
++Description=Triggers when a unit of the specified house crosses the vertical line as indicated by the location of this trigger. This trigger must be placed in a cell.
++P2Type=HouseType
++
++;27
++[GlobalIsSet]
++Name=Global Is Set
++Description=Triggers when the specified global variable (named in rules.ini) is turned on. Note that when this event is triggered, it resets timing events on this trigger (Elapsed Time and Random Delay), restarting their countdown.
++P2Type=GlobalVariable
++
++;28
++[GlobalIsClear]
++Name=Global Is Clear
++Description=Triggers when the specified global variable (named in rules.ini) is turned off. Note that when this event is triggered, it resets timing events on this trigger (Elapsed Time and Random Delay), restarting their countdown.
++P2Type=GlobalVariable
++
++;29
++[DestroyedByAnythingNotInfiltrate]
++Name=Destroyed by Anything [Not Infiltrate]
++Description=Triggers when attached object is destroyed, but not if it infiltrates a building/unit.
++
++;30
++[LowPower]
++Name=Low Power
++Description=Triggers when the specified house's power falls below 100% level.
++P2Type=HouseType
++
++;31
++[BridgeDestroyed]
++Name=Bridge Destroyed
++Description=Triggers when the attached bridge is destroyed. A bridge is considered destroyed when an impassable gap is created in the bridge.
++
++;32
++[BuildingExists]
++Name=Building Exists
++Description=Triggers when the building specified (owned by the house of this trigger) exists on the map. Buildings considered are preplaced or deployed or ordered (icon clicked on in sidebar).
++P2Type=Building
++
++;33
++[SelectedByPlayer]
++Name=Selected by Player
++Description=Triggers when the unit is selected by the player. Use in single-player only.
++
++;34
++[ComesNearWaypoint]
++Name=Comes Near Waypoint
++Description=Triggers when the object comes near the specified waypoint.
++P2Type=Waypoint
++
++;35
++[EnemyInSpotlight]
++Name=Enemy in Spotlight
++Description=Triggers when an enemy unit enters the spotlight cast by the attached building. The attached tag must be set to repeat. See also event 54.
++
++;36
++[LocalIsSet]
++Name=Local Is Set
++Description=Triggers when the specified local variable is turned on. Note that when this event is triggered, it resets timing events on this trigger (Elapsed Time and Random Delay), restarting their countdown.
++P2Type=LocalVariable
++
++;37
++[LocalIsClear]
++Name=Local Is Clear
++Description=Triggers when the specified global variable (named in rules.ini) is turned off. Note that when this event is triggered, it resets timing events on this trigger (Elapsed Time and Random Delay), restarting their countdown.
++P2Type=LocalVariable
++
++;38
++[FirstDamagedCombat]
++Name=First Damaged (Combat Only)
++Description=Triggers when first suffering from combat damage from combat damage only.
++
++;39
++[HalfHealthCombat]
++Name=Half Health (Combat Only)
++Description=Triggers when damaged to half health from combat damage only.
++
++;40
++[QuarterHealthCombat]
++Name=Quarter Health (Combat Only)
++Description=Triggers when damaged to quarter health from combat damage only.
++
++;41
++[FirstDamagedAnySource]
++Name=First Damaged (Any Source)
++Description=Triggers when first suffering from combat damage from any source.
++
++;42
++[HalfHealthAnySource]
++Name=Half Health (Any Source)
++Description=Triggers when damaged to half health from any source.
++
++;43
++[QuarterHealthAnySouce]
++Name=Quarter Health (Any Source)
++Description=Triggers when damaged to quarter health from any source.
++
++;44
++[AttackedBy]
++Name=Attacked By
++Description=When attacked by some unit of specified house.
++P2Type=HouseType
++
++;45
++[AmbientLightBelow]
++Name=Ambient Light Below
++Description=Triggers when the ambient light drops below a certain level. Use numbers between 0 and 100.
++P2Type=Number
++
++;46
++[AmbientLightAbove]
++Name=Ambient Light Above
++Description=Triggers when the ambient light rises above a certain level. Use numbers between 0 and 100.
++P2Type=Number
++
++;47
++[ElapsedScenarioTime]
++Name=Elapsed Scenario Time
++Description=When time (in seconds) has elapsed since the start of the scenario.
++P2Type=Number
++
++;48
++[DestroyedByAnything]
++Name=Destroyed by Anything
++Description=Triggers when destroyed or captured or infiltrated by anything what-so-ever.
++
++;49
++[PickedUpCrate]
++Name=Picked Up Crate
++Description=When crate is picked up by an object attached to this trigger.
++
++;50
++[PickedUpCrateAny]
++Name=Picked Up Crate (Any)
++Description=When crate is picked up by any unit.
++
++;51
++[RandomDelay]
++Name=Random Delay
++Description=Delays a random time between 50 and 150 percent of time (frames) specified.
++P2Type=Number
++
++;52
++[CreditsBelow]
++Name=Credits Below
++Description=Triggers when the house (of this trigger) credit total is below this specified amount.
++P2Type=Number
++
++;53
++[PlayerUnderEMPEffect]
++Name=Player under EMP Effect
++Description=Attached objects are under EMP effect.
++P2Type=HouseType
++
++;54
++[EnemyInSpotlightSpecial]
++Name=Enemy In Spotlight (Special)
++Description=Triggers when an enemy unit enters the spotlight cast by the attached building. Unlike event 35, attached tag need not be repeating.
++
++;55
++[LimpetAttached]
++Name=Limpet Attached
++Description=Triggers when the attached object is infected by a limpet mine.
++
++;56
++[CompareGlobalWithConstant]
++Name=Compare Global With Constant (Vinifera)
++Description=Compares a global variable with a constant using a specified operation.
++P1Type=-4
++P2Type=GlobalVariable
++P3Type=ComparisonType
++P3PresetOptions=0 Greater Than,1 Less Than,2 Equal To,3 Not Equal To,4 Greater or Equal,5 Less or Equal,6 Bitwise AND,7 Bitwise OR,8 Bitwise XOR
++P4Type=Number
++
++;57
++[CompareGlobalWithGlobal]
++Name=Compare Global With Global (Vinifera)
++Description=Compares a global variable with another global variable using a specified operation.
++P1Type=-4
++P2Type=GlobalVariable
++P3Type=ComparisonType
++P3PresetOptions=0 Greater Than,1 Less Than,2 Equal To,3 Not Equal To,4 Greater or Equal,5 Less or Equal,6 Bitwise AND,7 Bitwise OR,8 Bitwise XOR
++P4Type=GlobalVariable
++
++;58
++[CompareGlobalWithLocal]
++Name=Compare Global With Local (Vinifera)
++Description=Compares a global variable with a local variable using a specified operation.
++P1Type=-4
++P2Type=GlobalVariable
++P3Type=ComparisonType
++P3PresetOptions=0 Greater Than,1 Less Than,2 Equal To,3 Not Equal To,4 Greater or Equal,5 Less or Equal,6 Bitwise AND,7 Bitwise OR,8 Bitwise XOR
++P4Type=LocalVariable
++
++;59
++[GlobalEqualsConstant]
++Name=Global Equals Constant (Vinifera)
++Description=True if a global variable equals a constant.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=Number
++
++;60
++[GlobalEqualsGlobal]
++Name=Global Equals Global (Vinifera)
++Description=True if two global variables are equal.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=Number
++
++;61
++[GlobalEqualsLocal]
++Name=Global Equals Local (Vinifera)
++Description=True if a global variable equals a local variable.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=LocalVariable
++
++;62
++[GlobalGreaterThanConstant]
++Name=Global Greater Than Constant (Vinifera)
++Description=True if a global variable is greater than a constant.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=Number
++
++;63
++[GlobalGreaterThanGlobal]
++Name=Global Greater Than Global (Vinifera)
++Description=True if one global variable is greater than another.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=GlobalVariable
++
++;64
++[GlobalGreaterThanLocal]
++Name=Global Greater Than Local (Vinifera)
++Description=True if a global variable is greater than a local variable.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=LocalVariable
++
++;65
++[GlobalLessThanConstant]
++Name=Global Less Than Constant (Vinifera)
++Description=True if a global variable is less than a constant.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=Number
++
++;66
++[GlobalLessThanGlobal]
++Name=Global Less Than Global (Vinifera)
++Description=True if one global variable is less than another.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=GlobalVariable
++
++;67
++[GlobalLessThanLocal]
++Name=Global Less Than Local (Vinifera)
++Description=True if a global variable is less than a local variable.
++P1Type=-3
++P2Type=GlobalVariable
++P3Type=LocalVariable
++
++;68
++[CompareLocalWithConstant]
++Name=Compare Local With Constant (Vinifera)
++Description=Compares a local variable with a constant using a specified operation.
++P1Type=-4
++P2Type=LocalVariable
++P3Type=ComparisonType
++P3PresetOptions=0 Greater Than,1 Less Than,2 Equal To,3 Not Equal To,4 Greater or Equal,5 Less or Equal,6 Bitwise AND,7 Bitwise OR,8 Bitwise XOR
++P4Type=Number
++
++;69
++[CompareLocalWithGlobal]
++Name=Compare Local With Global (Vinifera)
++Description=Compares a local variable with a global variable using a specified operation.
++P1Type=-4
++P2Type=LocalVariable
++P3Type=ComparisonType
++P3PresetOptions=0 Greater Than,1 Less Than,2 Equal To,3 Not Equal To,4 Greater or Equal,5 Less or Equal,6 Bitwise AND,7 Bitwise OR,8 Bitwise XOR
++P4Type=GlobalVariable
++
++;70
++[CompareLocalWithLocal]
++Name=Compare Local With Local (Vinifera)
++Description=Compares a local variable with another local variable using a specified operation.
++P1Type=-4
++P2Type=LocalVariable
++P3Type=ComparisonType
++P3PresetOptions=0 Greater Than,1 Less Than,2 Equal To,3 Not Equal To,4 Greater or Equal,5 Less or Equal,6 Bitwise AND,7 Bitwise OR,8 Bitwise XOR
++P4Type=LocalVariable
++
++;71
++[LocalEqualsConstant]
++Name=Local Equals Constant (Vinifera)
++Description=True if a local variable equals a constant.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=Number
++
++;72
++[LocalEqualsGlobal]
++Name=Local Equals Global (Vinifera)
++Description=True if a local variable equals a global variable.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=GlobalVariable
++
++;73
++[LocalEqualsLocal]
++Name=Local Equals Local (Vinifera)
++Description=True if two local variables are equal.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=LocalVariable
++
++;74
++[LocalGreaterThanConstant]
++Name=Local Greater Than Constant (Vinifera)
++Description=True if a local variable is greater than a constant.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=Number
++
++;75
++[LocalGreaterThanGlobal]
++Name=Local Greater Than Global (Vinifera)
++Description=True if a local variable is greater than a global variable.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=GlobalVariable
++
++;76
++[LocalGreaterThanLocal]
++Name=Local Greater Than Local (Vinifera)
++Description=True if a local variable is greater than another local variable.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=LocalVariable
++
++;77
++[LocalLessThanConstant]
++Name=Local Less Than Constant (Vinifera)
++Description=True if a local variable is less than a constant.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=Number
++
++;78
++[LocalLessThanGlobal]
++Name=Local Less Than Global (Vinifera)
++Description=True if a local variable is less than a global variable.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=GlobalVariable
++
++;79
++[LocalLessThanLocal]
++Name=Local Less Than Local (Vinifera)
++Description=True if a local variable is less than another local variable.
++P1Type=-3
++P2Type=LocalVariable
++P3Type=LocalVariable
++
++;80
++[BuildingDoesNotExist]
++Name=Building Does Not Exist
++Description=Triggers when the building specified (owned by the house of this trigger) does not exist.
++P2Type=Building
+diff --git a/src/MapEditorCli/CliException.cs b/src/MapEditorCli/CliException.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b5536cd24add1f4aea53bd51ae41b319aa846108
+--- /dev/null
++++ b/src/MapEditorCli/CliException.cs
+@@ -0,0 +1,7 @@
++namespace MapEditorCli;
++
++internal sealed class CliException(string code, string message, int exitCode = 2) : Exception(message)
++{
++    public string Code { get; } = code;
++    public int ExitCode { get; } = exitCode;
++}
+diff --git a/src/MapEditorCli/IniDocument.cs b/src/MapEditorCli/IniDocument.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..05dc491144ffc71ca41ac34a85393aeca2b41ed1
+--- /dev/null
++++ b/src/MapEditorCli/IniDocument.cs
+@@ -0,0 +1,314 @@
++using System.Security.Cryptography;
++using System.Text;
++
++namespace MapEditorCli;
++
++internal sealed record IniEntry(string Section, string Key, string Value, int Line);
++
++/// <summary>Keeps the original text for unchanged records, including opaque map packs.</summary>
++internal sealed class IniDocument
++{
++    private sealed class Line(string text, string ending, int number)
++    {
++        public string Text = text;
++        public readonly string Ending = ending;
++        public readonly int Number = number;
++        public bool Removed;
++    }
++
++    private sealed class Block(string name)
++    {
++        public readonly string Name = name;
++        public readonly List<Line> Lines = [];
++        public readonly Dictionary<string, List<Line>> Keys = new(StringComparer.OrdinalIgnoreCase);
++    }
++
++    private readonly List<Block> blocks = [];
++    private readonly Dictionary<string, List<Block>> sections = new(StringComparer.OrdinalIgnoreCase);
++    private readonly Encoding encoding;
++    private readonly byte[] preamble;
++    private readonly string newline;
++
++    private IniDocument(string text, Encoding encoding, byte[] preamble)
++    {
++        this.encoding = encoding;
++        this.preamble = preamble;
++        int firstBreak = text.AsSpan().IndexOfAny('\r', '\n');
++        newline = firstBreak < 0 ? "\r\n" : ReadLineEnding(text, firstBreak);
++
++        var block = new Block(string.Empty);
++        blocks.Add(block);
++
++        int number = 0;
++        int start = 0;
++        while (start < text.Length)
++        {
++            int relativeEnd = text.AsSpan(start).IndexOfAny('\r', '\n');
++            int end = relativeEnd < 0 ? text.Length : start + relativeEnd;
++            string ending = ReadLineEnding(text, end);
++            var line = new Line(text[start..end], ending, ++number);
++            var content = WithoutComment(line.Text).Trim();
++
++            if (content.Length >= 3 && content[0] == '[' && content[^1] == ']')
++            {
++                block = AddBlock(content[1..^1].Trim().ToString());
++            }
++            else if (block.Name.Length > 0 && TryValueSpan(line.Text, out string key, out _, out _))
++            {
++                Index(block, key, line);
++            }
++
++            block.Lines.Add(line);
++            start = end + ending.Length;
++        }
++    }
++
++    public static IniDocument FromBytes(byte[] bytes, string? name)
++    {
++        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
++        var (bom, length) = DetectBom(bytes);
++        var contents = bytes.AsSpan(length);
++        Encoding encoding;
++
++        if (name is not null)
++        {
++            try
++            {
++                encoding = Encoding.GetEncoding(name, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
++            }
++            catch (ArgumentException)
++            {
++                throw new CliException("invalid_encoding", $"Unknown encoding '{name}'.");
++            }
++
++            if (bom is not null && bom.CodePage != encoding.CodePage)
++                throw new CliException("invalid_encoding", "The requested encoding conflicts with the file's byte-order mark.");
++        }
++        else if (bom is not null)
++        {
++            encoding = bom;
++        }
++        else
++        {
++            encoding = new UTF8Encoding(false, true);
++            try
++            {
++                encoding.GetCharCount(contents);
++            }
++            catch (DecoderFallbackException)
++            {
++                encoding = Encoding.GetEncoding(28591, EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
++            }
++        }
++
++        try
++        {
++            string text = encoding.GetString(contents);
++            if (text.Contains('\0') || !contents.SequenceEqual(encoding.GetBytes(text)))
++                throw new CliException("invalid_encoding", "The file cannot be losslessly read with this encoding.");
++
++            return new IniDocument(text, encoding, bytes[..length]);
++        }
++        catch (DecoderFallbackException)
++        {
++            throw new CliException("invalid_encoding", $"The file cannot be decoded as {encoding.WebName}.");
++        }
++    }
++
++    private static (Encoding? Encoding, int Length) DetectBom(ReadOnlySpan<byte> bytes)
++    {
++        if (bytes.StartsWith(new byte[] { 0xFF, 0xFE, 0x00, 0x00 }))
++            return (new UTF32Encoding(false, true, true), 4);
++        if (bytes.StartsWith(new byte[] { 0x00, 0x00, 0xFE, 0xFF }))
++            return (new UTF32Encoding(true, true, true), 4);
++        if (bytes.StartsWith(new byte[] { 0xEF, 0xBB, 0xBF }))
++            return (new UTF8Encoding(true, true), 3);
++        if (bytes.StartsWith(new byte[] { 0xFF, 0xFE }))
++            return (new UnicodeEncoding(false, true, true), 2);
++        if (bytes.StartsWith(new byte[] { 0xFE, 0xFF }))
++            return (new UnicodeEncoding(true, true, true), 2);
++
++        return (null, 0);
++    }
++
++    public string EncodingName => encoding.WebName;
++    public IEnumerable<string> SectionNames => sections.Keys;
++    public bool HasSection(string section) => sections.ContainsKey(section);
++    public static string Sha256(byte[] bytes) => Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
++
++    public IEnumerable<IniEntry> Entries(string section)
++    {
++        if (!sections.TryGetValue(section, out var matching))
++            yield break;
++
++        foreach (var block in matching)
++        {
++            foreach (var line in block.Lines)
++            {
++                if (!line.Removed && TryValueSpan(line.Text, out string key, out int start, out int end))
++                    yield return new IniEntry(block.Name, key, line.Text[start..end], line.Number);
++            }
++        }
++    }
++
++    public string? Get(string section, string key)
++    {
++        var line = Find(section, key, forEdit: false);
++        return line is null ? null : Value(line);
++    }
++
++    public string? Edit(string section, string key, string? value)
++    {
++        var line = Find(section, key, forEdit: true);
++        if (line is not null)
++        {
++            TryValueSpan(line.Text, out _, out int start, out int end);
++            string before = line.Text[start..end];
++
++            if (value is null)
++                line.Removed = true;
++            else if (value != before)
++                line.Text = line.Text[..start] + value + line.Text[end..];
++
++            return before;
++        }
++
++        if (value is not null)
++        {
++            if (!sections.TryGetValue(section, out var matching))
++            {
++                var block = AddBlock(section);
++                block.Lines.Add(new Line(string.Empty, newline, 0));
++                block.Lines.Add(new Line($"[{section}]", newline, 0));
++                matching = sections[section];
++            }
++
++            if (matching.Count != 1)
++                throw new CliException("ambiguous_entry", $"Cannot insert into duplicate section [{section}].");
++
++            var next = new Line($"{key}={value}", newline, 0);
++            matching[0].Lines.Add(next);
++            Index(matching[0], key, next);
++        }
++
++        return null;
++    }
++
++    public byte[] ToBytes()
++    {
++        var text = new StringBuilder();
++        Line? prior = null;
++        foreach (var line in blocks.SelectMany(block => block.Lines).Where(line => !line.Removed))
++        {
++            if (prior is not null)
++                text.Append(prior.Ending.Length == 0 ? newline : prior.Ending);
++
++            text.Append(line.Text);
++            prior = line;
++        }
++
++        if (prior is not null)
++            text.Append(prior.Ending);
++
++        try
++        {
++            byte[] contents = encoding.GetBytes(text.ToString());
++            return [.. preamble, .. contents];
++        }
++        catch (EncoderFallbackException)
++        {
++            throw new CliException("unrepresentable_text", $"A patch value cannot be encoded as {EncodingName}. Select the map's encoding with --encoding.");
++        }
++    }
++
++    private Line? Find(string section, string key, bool forEdit)
++    {
++        if (!sections.TryGetValue(section, out var matching))
++            return null;
++
++        Line? result = null;
++        foreach (var block in matching)
++        {
++            if (!block.Keys.TryGetValue(key, out var lines))
++                continue;
++
++            foreach (var line in lines)
++            {
++                if (line.Removed)
++                    continue;
++                if (result is not null && forEdit)
++                    throw new CliException("ambiguous_entry", $"[{section}] {key} has duplicate definitions.");
++
++                result = line;
++            }
++        }
++
++        return result;
++    }
++
++    private Block AddBlock(string name)
++    {
++        var block = new Block(name);
++        blocks.Add(block);
++        if (!sections.TryGetValue(name, out var matching))
++        {
++            matching = [];
++            sections.Add(name, matching);
++        }
++
++        matching.Add(block);
++        return block;
++    }
++
++    private static void Index(Block block, string key, Line line)
++    {
++        if (!block.Keys.TryGetValue(key, out var index))
++        {
++            index = [];
++            block.Keys.Add(key, index);
++        }
++
++        index.Add(line);
++    }
++
++    private static string Value(Line line)
++    {
++        TryValueSpan(line.Text, out _, out int start, out int end);
++        return line.Text[start..end];
++    }
++
++    private static bool TryValueSpan(string text, out string key, out int start, out int end)
++    {
++        var content = WithoutComment(text);
++        int equals = content.IndexOf('=');
++        key = equals < 0 ? string.Empty : content[..equals].Trim().ToString();
++        start = equals + 1;
++        end = content.Length;
++        if (key.Length == 0)
++            return false;
++
++        while (start < end && char.IsWhiteSpace(text[start]))
++            start++;
++        while (end > start && char.IsWhiteSpace(text[end - 1]))
++            end--;
++
++        return true;
++    }
++
++    private static ReadOnlySpan<char> WithoutComment(string text)
++    {
++        int comment = text.IndexOf(';');
++
++        return comment < 0 ? text.AsSpan() : text.AsSpan(0, comment);
++    }
++
++    private static string ReadLineEnding(string text, int end)
++    {
++        if (end == text.Length)
++            return string.Empty;
++        if (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n')
++            return "\r\n";
++
++        return text[end].ToString();
++    }
++}
+diff --git a/src/MapEditorCli/MapEditorCli.csproj b/src/MapEditorCli/MapEditorCli.csproj
+new file mode 100644
+index 0000000000000000000000000000000000000000..f98b56f31eeb9e3f071f4ea35122bc90e515432e
+--- /dev/null
++++ b/src/MapEditorCli/MapEditorCli.csproj
+@@ -0,0 +1,21 @@
++<Project Sdk="Microsoft.NET.Sdk">
++  <PropertyGroup>
++    <OutputType>Exe</OutputType>
++    <TargetFramework>net8.0</TargetFramework>
++    <AssemblyName>wae-cli</AssemblyName>
++    <RootNamespace>MapEditorCli</RootNamespace>
++    <ImplicitUsings>enable</ImplicitUsings>
++    <Nullable>enable</Nullable>
++    <Version>0.1.0</Version>
++  </PropertyGroup>
++  <ItemGroup>
++    <Compile Include="../MapEditorLibrary/Models/MapFormat/TriggerActionFormat.cs" Link="Upstream/TriggerActionFormat.cs" />
++    <Compile Include="../MapEditorLibrary/Models/Enums/TriggerParamType.cs" Link="Upstream/TriggerParamType.cs" />
++    <Compile Include="../MapEditorLibrary/GameMath/MapCellBounds.cs" Link="Upstream/MapCellBounds.cs" />
++    <EmbeddedResource Include="../TSMapEditor/Config/Default/Events.ini" LogicalName="YrEvents.ini" />
++    <EmbeddedResource Include="../TSMapEditor/Config/Default/Actions.ini" LogicalName="YrActions.ini" />
++    <EmbeddedResource Include="Catalogs/TsEvents.ini" LogicalName="TsEvents.ini" />
++    <EmbeddedResource Include="Catalogs/TsActions.ini" LogicalName="TsActions.ini" />
++    <EmbeddedResource Include="Patch.schema.json" LogicalName="Patch.schema.json" />
++  </ItemGroup>
++</Project>
+diff --git a/src/MapEditorCli/Mission.cs b/src/MapEditorCli/Mission.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..722b4a96a7e4ea3319c4c93eeee2c2944f25da90
+--- /dev/null
++++ b/src/MapEditorCli/Mission.cs
+@@ -0,0 +1,252 @@
++using MapEditorLibrary.GameMath;
++using static MapEditorCli.TriggerCatalog;
++
++namespace MapEditorCli;
++
++internal sealed record MapIssue(string Severity, string Code, string Section, string Key, string Message);
++
++internal sealed class Mission(IniDocument document, TriggerCatalog catalog)
++{
++    private static readonly string[] ObjectSections = ["Structures", "Units", "Infantry", "Aircraft", "Terrain", "Smudge"];
++    private static readonly string[] ScenarioSections =
++        ["Houses", "Countries", "Waypoints", "VariableNames", "Triggers", "Events", "Actions", "Tags", "CellTags",
++         "TeamTypes", "TaskForces", "ScriptTypes", "AITriggerTypes", .. ObjectSections];
++
++    public object Summary() => new
++    {
++        encoding = document.EncodingName,
++        basic = new
++        {
++            name = document.Get("Basic", "Name"),
++            author = document.Get("Basic", "Author"),
++            player = document.Get("Basic", "Player"),
++            multiplayerOnly = document.Get("Basic", "MultiplayerOnly"),
++            nextScenario = document.Get("Basic", "NextScenario"),
++            altNextScenario = document.Get("Basic", "AltNextScenario")
++        },
++        map = new
++        {
++            theater = document.Get("Map", "Theater"),
++            size = Rectangle("Size"),
++            localSize = Rectangle("LocalSize")
++        },
++        counts = ScenarioSections.ToDictionary(name => name, name => document.Entries(name).Count()),
++        packedSections = document.SectionNames.Where(name => name.EndsWith("Pack", StringComparison.OrdinalIgnoreCase) ||
++                                                             name.Equals("IsoMapPack5", StringComparison.OrdinalIgnoreCase)).ToArray(),
++        sections = document.SectionNames.ToArray()
++    };
++
++    public object Trigger(string id)
++    {
++        string header = document.Get("Triggers", id) ?? throw new CliException("entry_not_found", $"Trigger '{id}' does not exist.");
++        string? eventText = document.Get("Events", id);
++        string? actionText = document.Get("Actions", id);
++        string[] fields = header.Split(',');
++
++        return new
++        {
++            id,
++            name = fields.Length >= 3 ? fields[2] : null,
++            house = fields[0],
++            linkedTrigger = fields.Length >= 2 ? fields[1] : null,
++            events = catalog.Decode(eventText, true),
++            actions = catalog.Decode(actionText, false),
++            tags = document.Entries("Tags").Where(entry => entry.Value.Split(',').Last().Equals(id, StringComparison.OrdinalIgnoreCase)).ToArray(),
++            raw = new { trigger = header, events = eventText, actions = actionText }
++        };
++    }
++
++    public List<MapIssue> Validate()
++    {
++        var issues = new List<MapIssue>();
++        int[]? size = Rectangle("Size");
++        if (size is null || size[2] <= 0 || size[3] <= 0)
++            issues.Add(new MapIssue("error", "invalid_map_size", "Map", "Size", "Expected four integers with positive width and height."));
++
++        int[]? localSize = Rectangle("LocalSize");
++        if (localSize is null || localSize[2] <= 0 || localSize[3] <= 0)
++            issues.Add(new MapIssue("error", "invalid_local_size", "Map", "LocalSize", "Expected four integers with positive width and height."));
++
++        if (string.IsNullOrWhiteSpace(document.Get("Map", "Theater")))
++            issues.Add(new MapIssue("error", "missing_theater", "Map", "Theater", "The map needs a theater."));
++
++        foreach (string section in new[] { "Map", "Basic" }.Concat(ScenarioSections))
++        {
++            foreach (var group in document.Entries(section).GroupBy(entry => entry.Key, StringComparer.OrdinalIgnoreCase))
++            {
++                if (group.Skip(1).Any())
++                    issues.Add(new MapIssue("warning", "duplicate_key", section, group.Key, "The key appears more than once."));
++            }
++        }
++
++        foreach (var trigger in document.Entries("Triggers"))
++        {
++            string[] fields = trigger.Value.Split(',');
++            if (fields.Length < 8)
++                issues.Add(new MapIssue("error", "invalid_trigger", "Triggers", trigger.Key, "Expected owner, link, name and five flags."));
++            else
++                CheckReference(issues, trigger, "Triggers", fields[1].Trim(), "linked_trigger");
++
++            ValidateSteps(issues, trigger.Key, "Events", true);
++            ValidateSteps(issues, trigger.Key, "Actions", false);
++        }
++
++        foreach (string section in new[] { "Events", "Actions" })
++        {
++            foreach (var entry in document.Entries(section))
++                CheckReference(issues, entry, "Triggers", entry.Key, "orphan_trigger_record", allowNone: false);
++        }
++
++        foreach (var tag in document.Entries("Tags"))
++        {
++            string[] fields = tag.Value.Split(',');
++            if (fields.Length != 3 || !TryInteger(fields[0], out int repeats) || repeats is < 0 or > 2)
++                issues.Add(new MapIssue("error", "invalid_tag", "Tags", tag.Key, "Expected repetition (0–2), name and trigger ID."));
++            else
++                CheckReference(issues, tag, "Triggers", fields[2].Trim(), "missing_tag_trigger", allowNone: false);
++        }
++
++        foreach (var entry in document.Entries("CellTags"))
++        {
++            CheckCell(issues, entry, entry.Key, size);
++            CheckReference(issues, entry, "Tags", entry.Value, "missing_cell_tag", allowNone: false);
++        }
++
++        foreach (var entry in document.Entries("Waypoints"))
++        {
++            if (!TryInteger(entry.Key, out int number) || number < 0)
++                issues.Add(new MapIssue("error", "invalid_waypoint", "Waypoints", entry.Key, "The waypoint ID must be a non-negative integer."));
++
++            CheckCell(issues, entry, entry.Value, size);
++        }
++
++        foreach (var entry in document.Entries("VariableNames"))
++        {
++            string[] fields = entry.Value.Split(',');
++            if (!TryInteger(entry.Key, out int number) || number < 0 || fields.Length != 2 ||
++                string.IsNullOrWhiteSpace(fields[0]) || !TryInteger(fields[1], out _))
++                issues.Add(new MapIssue("error", "invalid_variable", "VariableNames", entry.Key, "Expected a numeric ID and a name,initial-value pair."));
++        }
++
++        foreach (string section in new[] { "Houses", "Countries", "TeamTypes", "TaskForces", "ScriptTypes" })
++        {
++            foreach (var entry in document.Entries(section))
++            {
++                if (!document.HasSection(entry.Value))
++                    issues.Add(new MapIssue("warning", "missing_listed_section", section, entry.Key, $"The listed section [{entry.Value}] is absent from the map."));
++
++                if (section == "TeamTypes" && document.Get(entry.Value, "Tag") is string tag)
++                    CheckReference(issues, entry, "Tags", tag, "missing_team_tag");
++            }
++        }
++
++        return issues;
++    }
++
++    private void ValidateSteps(List<MapIssue> issues, string triggerId, string section, bool isEvent)
++    {
++        var entry = new IniEntry(section, triggerId, document.Get(section, triggerId) ?? string.Empty, 0);
++        var list = catalog.Decode(document.Get(section, triggerId), isEvent);
++        if (list.Issue is not null)
++        {
++            issues.Add(new MapIssue(list.UnknownOpcode ? "warning" : "error", list.UnknownOpcode ? "unknown_event" : "invalid_trigger_steps",
++                section, triggerId, list.Issue));
++            return;
++        }
++
++        foreach (var step in list.Items!)
++        {
++            var definitions = isEvent ? catalog.Events : catalog.Actions;
++            if (!definitions.TryGetValue(step.Id, out var definition))
++            {
++                issues.Add(new MapIssue("warning", "unknown_action", section, triggerId, $"No definition for action opcode {step.Id} in this profile."));
++                continue;
++            }
++
++            for (int index = 0; index < definition.Parameters.Length; index++)
++            {
++                string value = step.Parameters[index].Trim();
++                switch (definition.Parameters[index].Type)
++                {
++                    case "Trigger":
++                        CheckReference(issues, entry, "Triggers", value, "missing_step_trigger");
++                        break;
++                    case "Tag":
++                        CheckReference(issues, entry, "Tags", value, "missing_step_tag");
++                        break;
++                    case "LocalVariable":
++                        CheckReference(issues, entry, "VariableNames", value, "missing_local_variable");
++                        break;
++                    case "Waypoint":
++                        CheckReference(issues, entry, "Waypoints", value, "missing_waypoint");
++                        break;
++                    case "WaypointZZ":
++                        if (TryAlphabeticalWaypoint(value, out int waypoint))
++                            CheckReference(issues, entry, "Waypoints", Integer(waypoint), "missing_waypoint");
++                        else if (!IsNone(value))
++                            issues.Add(new MapIssue("warning", "invalid_waypoint_reference", section, triggerId, $"Invalid alphabetical waypoint '{value}'."));
++                        break;
++                    // A team can come from the external AI configuration.
++                }
++            }
++        }
++    }
++
++    private void CheckReference(List<MapIssue> issues, IniEntry entry, string section, string target, string code, bool allowNone = true)
++    {
++        if (allowNone && IsNone(target))
++            return;
++
++        if (document.Get(section, target) is null)
++            issues.Add(new MapIssue("error", code, entry.Section, entry.Key, $"[{section}] has no entry '{target}'."));
++    }
++
++    private static bool IsNone(string target) =>
++        target.Length == 0 || target.Equals("<none>", StringComparison.OrdinalIgnoreCase) ||
++        target.Equals("none", StringComparison.OrdinalIgnoreCase) || target == "-1";
++
++    private static void CheckCell(List<MapIssue> issues, IniEntry entry, string encoded, int[]? size)
++    {
++        if (!TryInteger(encoded, out int cell) || cell < 1001 || cell % 1000 == 0)
++        {
++            issues.Add(new MapIssue("error", "invalid_cell", entry.Section, entry.Key, $"'{encoded}' is not a packed cell (Y×1000+X)."));
++        }
++        else if (size is not null && !MapCellBounds.Contains(size[2], size[3], cell % 1000, cell / 1000))
++        {
++            issues.Add(new MapIssue("error", "out_of_bounds", entry.Section, entry.Key, $"Cell {cell % 1000},{cell / 1000} lies outside the isometric map."));
++        }
++    }
++
++    private static bool TryAlphabeticalWaypoint(string value, out int waypoint)
++    {
++        waypoint = 0;
++        if (value.Length is 0 or > 4)
++            return false;
++
++        foreach (char c in value.ToUpperInvariant())
++        {
++            if (c is < 'A' or > 'Z')
++                return false;
++            waypoint = waypoint * 26 + c - 'A' + 1;
++        }
++
++        waypoint--;
++        return true;
++    }
++
++    private int[]? Rectangle(string key)
++    {
++        string[]? parts = document.Get("Map", key)?.Split(',');
++        if (parts?.Length != 4)
++            return null;
++
++        var values = new int[4];
++        for (int i = 0; i < values.Length; i++)
++        {
++            if (!TryInteger(parts[i], out values[i]))
++                return null;
++        }
++
++        return values;
++    }
++}
+diff --git a/src/MapEditorCli/Patch.cs b/src/MapEditorCli/Patch.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..24ae2a4746fed4241e6c57591b22b96a8f4c238e
+--- /dev/null
++++ b/src/MapEditorCli/Patch.cs
+@@ -0,0 +1,265 @@
++using System.Text.Json;
++using static MapEditorCli.TriggerCatalog;
++
++namespace MapEditorCli;
++
++internal sealed record Change(string Section, string Key, string? Before, string? After);
++
++internal sealed class Patch(IniDocument document, TriggerCatalog catalog)
++{
++    private readonly Dictionary<string, Change> edits = new(StringComparer.OrdinalIgnoreCase);
++
++    public Change[] Apply(Stream json)
++    {
++        using var parsed = JsonDocument.Parse(json);
++        var root = Fields(parsed.RootElement, "version", "operations");
++        if (IntegerField(root, "version") != 1)
++            throw new CliException("invalid_patch", "Unsupported patch version. Expected 1.");
++
++        int index = 0;
++        foreach (var operation in ArrayField(root, "operations"))
++        {
++            try
++            {
++                Stage(operation);
++            }
++            catch (CliException error)
++            {
++                throw new CliException(error.Code, $"operations[{index}]: {error.Message}", error.ExitCode);
++            }
++
++            index++;
++        }
++
++        var changes = edits.Values.Where(edit => edit.Before != edit.After).ToArray();
++        foreach (var change in changes)
++            document.Edit(change.Section, change.Key, change.After);
++
++        return changes;
++    }
++
++    private void Stage(JsonElement operation)
++    {
++        var fields = Fields(operation);
++        string kind = RequiredText(fields, "op");
++        switch (kind)
++        {
++            case "test":
++            case "set":
++            case "remove":
++                StageIni(kind, operation);
++                break;
++            case "set-waypoint":
++                StageWaypoint(operation);
++                break;
++            case "upsert-trigger":
++                StageTrigger(operation);
++                break;
++            default:
++                throw new CliException("invalid_patch", $"Unknown operation '{kind}'.");
++        }
++    }
++
++    private void StageIni(string kind, JsonElement operation)
++    {
++        string[] allowed = kind == "remove" ? ["op", "section", "key"] : ["op", "section", "key", "value"];
++        var fields = Fields(operation, allowed);
++        string section = Identifier(RequiredText(fields, "section"), "section");
++        string key = Identifier(RequiredText(fields, "key"), "key");
++        if (kind == "test")
++        {
++            var expectedField = Required(fields, "value");
++            string? expected = expectedField.ValueKind == JsonValueKind.Null ? null : Text(expectedField, "value");
++            if (ReadEdit(section, key).After != expected)
++                throw new CliException("test_failed", $"The current value of [{section}] {key} differs from the expected value.", 4);
++        }
++        else
++        {
++            string? value = kind == "remove" ? null : IniValue(RequiredText(fields, "value"), "value");
++            StageValue(section, key, value);
++        }
++    }
++
++    private void StageWaypoint(JsonElement operation)
++    {
++        var fields = Fields(operation, "op", "id", "x", "y");
++        int id = IntegerField(fields, "id");
++        int x = IntegerField(fields, "x");
++        int y = IntegerField(fields, "y");
++        long packed = (long)y * 1000 + x;
++        if (id < 0 || x is < 1 or > 999 || y < 1 || packed > int.MaxValue)
++            throw new CliException("invalid_patch", "Waypoint ID must be non-negative and x/y must form a valid packed cell.");
++
++        StageValue("Waypoints", Integer(id), Integer((int)packed));
++    }
++
++    private void StageTrigger(JsonElement operation)
++    {
++        var fields = Fields(operation, "op", "id", "name", "house", "linkedTrigger", "disabled", "easy", "normal", "hard",
++            "transferable", "events", "actions", "tag");
++        string id = CsvField(Identifier(RequiredText(fields, "id"), "id"), "id");
++        string name = CsvField(RequiredText(fields, "name"), "name");
++        string house = CsvField(RequiredText(fields, "house"), "house");
++        string link = CsvField(OptionalText(fields, "linkedTrigger", "<none>"), "linkedTrigger");
++        string[] trigger = [house, link, name, Flag(fields, "disabled", false), Flag(fields, "easy", true),
++            Flag(fields, "normal", true), Flag(fields, "hard", true), Flag(fields, "transferable", false)];
++        StageValue("Triggers", id, string.Join(',', trigger));
++        StageValue("Events", id, EncodeSteps(ArrayField(fields, "events"), catalog.Events));
++        StageValue("Actions", id, EncodeSteps(ArrayField(fields, "actions"), catalog.Actions));
++
++        if (fields.TryGetValue("tag", out var tag))
++        {
++            var tagFields = Fields(tag, "id", "name", "repeat");
++            string tagId = CsvField(Identifier(RequiredText(tagFields, "id"), "tag.id"), "tag.id");
++            string tagName = CsvField(OptionalText(tagFields, "name", $"{name} Tag"), "tag.name");
++            int repeat = tagFields.ContainsKey("repeat") ? IntegerField(tagFields, "repeat") : 0;
++            if (repeat is < 0 or > 2)
++                throw new CliException("invalid_patch", "tag.repeat must be between 0 and 2.");
++
++            StageValue("Tags", tagId, $"{Integer(repeat)},{tagName},{id}");
++        }
++    }
++
++    private static string EncodeSteps(JsonElement.ArrayEnumerator steps, Dictionary<int, OpcodeDefinition> catalog)
++    {
++        var output = new List<string> { "0" };
++        int count = 0;
++        foreach (var step in steps)
++        {
++            var fields = Fields(step, "id", "params");
++            int opcode = IntegerField(fields, "id");
++            if (!catalog.TryGetValue(opcode, out var definition))
++                throw new CliException("invalid_patch", $"Unknown opcode {opcode}. Choose the correct --game or use a custom definition file.");
++
++            output.Add(Integer(opcode));
++            var positions = definition.Parameters.Select(parameter => "P" + Integer(parameter.Position)).ToArray();
++            var parameters = fields.TryGetValue("params", out var element) ? Fields(element, positions) : [];
++            for (int index = 0; index < definition.Parameters.Length; index++)
++            {
++                var parameter = definition.Parameters[index];
++                string key = positions[index];
++                if (!parameters.TryGetValue(key, out var supplied))
++                {
++                    if (!parameter.Fixed)
++                        throw new CliException("invalid_patch", $"Opcode {opcode} requires {key} ({parameter.Type}).");
++
++                    output.Add(parameter.DefaultValue);
++                    continue;
++                }
++
++                string value = CsvField(Text(supplied, key), key);
++                if (parameter.Fixed && value != parameter.DefaultValue)
++                    throw new CliException("invalid_patch", $"Opcode {opcode} requires {key} to be '{parameter.DefaultValue}'.");
++
++                output.Add(value);
++            }
++
++            count++;
++        }
++
++        output[0] = Integer(count);
++
++        return string.Join(',', output);
++    }
++
++    private Change ReadEdit(string section, string key)
++    {
++        string index = section + "\0" + key;
++        if (edits.TryGetValue(index, out var edit))
++            return edit;
++
++        string? value = document.Get(section, key);
++
++        return new Change(section, key, value, value);
++    }
++
++    private void StageValue(string section, string key, string? value)
++    {
++        edits[section + "\0" + key] = ReadEdit(section, key) with { After = value };
++    }
++
++    private static Dictionary<string, JsonElement> Fields(JsonElement element, params string[] allowed)
++    {
++        if (element.ValueKind != JsonValueKind.Object)
++            throw new CliException("invalid_patch", "Expected a JSON object.");
++
++        var result = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
++        foreach (var property in element.EnumerateObject())
++        {
++            if (allowed.Length > 0 && !allowed.Contains(property.Name, StringComparer.Ordinal))
++                throw new CliException("invalid_patch", $"Unknown property '{property.Name}'.");
++            if (!result.TryAdd(property.Name, property.Value))
++                throw new CliException("invalid_patch", $"Duplicate property '{property.Name}'.");
++        }
++
++        return result;
++    }
++
++    private static JsonElement Required(Dictionary<string, JsonElement> fields, string key) =>
++        fields.TryGetValue(key, out var value) ? value : throw new CliException("invalid_patch", $"Missing '{key}'.");
++
++    private static string RequiredText(Dictionary<string, JsonElement> fields, string key) => Text(Required(fields, key), key);
++
++    private static string OptionalText(Dictionary<string, JsonElement> fields, string key, string fallback) =>
++        fields.TryGetValue(key, out var value) ? Text(value, key) : fallback;
++
++    private static string Text(JsonElement value, string key) =>
++        value.ValueKind == JsonValueKind.String ? value.GetString()! : throw new CliException("invalid_patch", $"'{key}' must be a string.");
++
++    private static int IntegerField(Dictionary<string, JsonElement> fields, string key)
++    {
++        var value = Required(fields, key);
++        if (value.ValueKind != JsonValueKind.Number || !value.TryGetInt32(out int number))
++            throw new CliException("invalid_patch", $"'{key}' must be a 32-bit integer.");
++
++        return number;
++    }
++
++    private static JsonElement.ArrayEnumerator ArrayField(Dictionary<string, JsonElement> fields, string key)
++    {
++        var value = Required(fields, key);
++        if (value.ValueKind != JsonValueKind.Array)
++            throw new CliException("invalid_patch", $"'{key}' must be an array.");
++
++        return value.EnumerateArray();
++    }
++
++    private static string Flag(Dictionary<string, JsonElement> fields, string key, bool fallback)
++    {
++        if (!fields.TryGetValue(key, out var value))
++            return fallback ? "1" : "0";
++
++        return value.ValueKind switch
++        {
++            JsonValueKind.True => "1",
++            JsonValueKind.False => "0",
++            _ => throw new CliException("invalid_patch", $"'{key}' must be a boolean.")
++        };
++    }
++
++    private static string Identifier(string text, string name)
++    {
++        IniValue(text, name);
++        if (text.Length == 0 || text.IndexOfAny(['[', ']', '=']) >= 0)
++            throw new CliException("invalid_patch", $"'{name}' must be a non-empty INI identifier.");
++
++        return text;
++    }
++
++    private static string CsvField(string text, string name)
++    {
++        IniValue(text, name);
++        if (text.Length == 0 || text.Contains(','))
++            throw new CliException("invalid_patch", $"'{name}' must be a non-empty map field without commas.");
++
++        return text;
++    }
++
++    private static string IniValue(string text, string name)
++    {
++        if (text != text.Trim() || text.IndexOfAny(['\r', '\n', '\0', ';']) >= 0)
++            throw new CliException("invalid_patch", $"'{name}' cannot contain surrounding whitespace, line breaks, NUL or semicolons.");
++
++        return text;
++    }
++}
+diff --git a/src/MapEditorCli/Patch.schema.json b/src/MapEditorCli/Patch.schema.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..63c73f72bf81e8c814eb2b26ff17a05e38872f5f
+--- /dev/null
++++ b/src/MapEditorCli/Patch.schema.json
+@@ -0,0 +1,112 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "title": "wae-cli patch v1",
++  "type": "object",
++  "additionalProperties": false,
++  "required": ["version", "operations"],
++  "properties": {
++    "version": { "const": 1 },
++    "operations": {
++      "type": "array",
++      "items": {
++        "oneOf": [
++          { "$ref": "#/$defs/test" },
++          { "$ref": "#/$defs/set" },
++          { "$ref": "#/$defs/remove" },
++          { "$ref": "#/$defs/setWaypoint" },
++          { "$ref": "#/$defs/upsertTrigger" }
++        ]
++      }
++    }
++  },
++  "$defs": {
++    "identifier": { "type": "string", "pattern": "^[^\\s;=\\[\\]\\u0000](?:[^;=\\[\\]\\r\\n\\u0000]*[^\\s;=\\[\\]\\u0000])?$" },
++    "iniValue": { "type": "string", "pattern": "^(?:[^\\s;\\u0000](?:[^;\\r\\n\\u0000]*[^\\s;\\u0000])?)?$" },
++    "csvField": { "type": "string", "pattern": "^[^\\s,;\\u0000](?:[^,;\\r\\n\\u0000]*[^\\s,;\\u0000])?$" },
++    "test": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["op", "section", "key", "value"],
++      "properties": {
++        "op": { "const": "test" },
++        "section": { "$ref": "#/$defs/identifier" },
++        "key": { "$ref": "#/$defs/identifier" },
++        "value": { "type": ["string", "null"] }
++      }
++    },
++    "set": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["op", "section", "key", "value"],
++      "properties": {
++        "op": { "const": "set" },
++        "section": { "$ref": "#/$defs/identifier" },
++        "key": { "$ref": "#/$defs/identifier" },
++        "value": { "$ref": "#/$defs/iniValue" }
++      }
++    },
++    "remove": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["op", "section", "key"],
++      "properties": {
++        "op": { "const": "remove" },
++        "section": { "$ref": "#/$defs/identifier" },
++        "key": { "$ref": "#/$defs/identifier" }
++      }
++    },
++    "setWaypoint": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["op", "id", "x", "y"],
++      "properties": {
++        "op": { "const": "set-waypoint" },
++        "id": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
++        "x": { "type": "integer", "minimum": 1, "maximum": 999 },
++        "y": { "type": "integer", "minimum": 1, "maximum": 2147483 }
++      }
++    },
++    "upsertTrigger": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["op", "id", "name", "house", "events", "actions"],
++      "properties": {
++        "op": { "const": "upsert-trigger" },
++        "id": { "allOf": [{ "$ref": "#/$defs/identifier" }, { "$ref": "#/$defs/csvField" }] },
++        "name": { "$ref": "#/$defs/csvField" },
++        "house": { "$ref": "#/$defs/csvField" },
++        "linkedTrigger": { "$ref": "#/$defs/csvField", "default": "<none>" },
++        "disabled": { "type": "boolean", "default": false },
++        "easy": { "type": "boolean", "default": true },
++        "normal": { "type": "boolean", "default": true },
++        "hard": { "type": "boolean", "default": true },
++        "transferable": { "type": "boolean", "default": false },
++        "events": { "type": "array", "items": { "$ref": "#/$defs/step" } },
++        "actions": { "type": "array", "items": { "$ref": "#/$defs/step" } },
++        "tag": {
++          "type": "object",
++          "additionalProperties": false,
++          "required": ["id"],
++          "properties": {
++            "id": { "allOf": [{ "$ref": "#/$defs/identifier" }, { "$ref": "#/$defs/csvField" }] },
++            "name": { "$ref": "#/$defs/csvField" },
++            "repeat": { "type": "integer", "minimum": 0, "maximum": 2, "default": 0 }
++          }
++        }
++      }
++    },
++    "step": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["id"],
++      "properties": {
++        "id": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
++        "params": {
++          "type": "object",
++          "propertyNames": { "pattern": "^P[1-7]$" },
++          "additionalProperties": { "$ref": "#/$defs/csvField" }
++        }
++      }
++    }
++  }
++}
+diff --git a/src/MapEditorCli/Program.cs b/src/MapEditorCli/Program.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..b325ca0b8baae7a3acaba37ed7edc89b6fef842c
+--- /dev/null
++++ b/src/MapEditorCli/Program.cs
+@@ -0,0 +1,322 @@
++using System.Text.Encodings.Web;
++using System.Text.Json;
++
++namespace MapEditorCli;
++
++internal static class Program
++{
++    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
++    {
++        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
++        WriteIndented = true
++    };
++
++    private const string Help = """
++        wae-cli 0.1.0 — Westwood mission map CLI for RA2, Yuri's Revenge and Tiberian Sun
++
++        wae-cli inspect MAP [--section NAME [--id KEY] | --trigger ID] [--offset N] [--limit N]
++        wae-cli catalog [--kind event|action] [--id N] [--query TEXT] [--offset N] [--limit N]
++        wae-cli validate MAP
++        wae-cli apply MAP --patch FILE|- [--dry-run | --output NEW_MAP] [--expect-sha256 HEX]
++        wae-cli schema
++        wae-cli --version
++
++        Map and catalog options
++          --game auto|ra2|yr|ts     Defaults to auto. Select a game for its full catalog.
++          --events FILE            Override the event catalog with a WAE-format INI.
++          --actions FILE           Override the action catalog with a WAE-format INI.
++          --encoding NAME          Override map encoding, e.g. gb18030 or windows-1252.
++
++        Commands emit a JSON result. Exit codes: 0 success, 2 input/usage, 3 invalid map,
++        4 patch conflict, 5 I/O failure. Use schema for the patch document format.
++        """;
++
++    public static int Main(string[] args)
++    {
++        if (args.Length == 0 || args[0] is "-h" or "--help" or "help" || args is [_, "--help"])
++        {
++            Console.WriteLine(Help);
++            return 0;
++        }
++
++        try
++        {
++            return Run(args);
++        }
++        catch (CliException error)
++        {
++            return Result(false, error.ExitCode, error: new { error.Code, error.Message });
++        }
++        catch (JsonException error)
++        {
++            return Result(false, 2, error: new { code = "invalid_json", error.Message });
++        }
++        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
++        {
++            return Result(false, 5, error: new { code = "io_error", error.Message });
++        }
++        catch (ArgumentException error)
++        {
++            return Result(false, 2, error: new { code = "invalid_argument", error.Message });
++        }
++    }
++
++    private static int Run(string[] args)
++    {
++        string command = args[0];
++        if (command is "--version" or "version")
++        {
++            Arguments.Parse(args, 0, []);
++            return Result(true, 0, new { version = typeof(Program).Assembly.GetName().Version!.ToString(3) });
++        }
++
++        if (command == "schema")
++        {
++            Arguments.Parse(args, 0, []);
++            using var stream = typeof(Program).Assembly.GetManifestResourceStream("Patch.schema.json");
++            using var schema = JsonDocument.Parse(stream!);
++            return Result(true, 0, new { patchSchema = schema.RootElement });
++        }
++
++        string[] common = ["game", "events", "actions"];
++        var options = command switch
++        {
++            "catalog" => Arguments.Parse(args, 0, [.. common, "kind", "id", "query", "limit", "offset"]),
++            "inspect" => Arguments.Parse(args, 1, [.. common, "encoding", "section", "id", "trigger", "limit", "offset"]),
++            "validate" => Arguments.Parse(args, 1, [.. common, "encoding"]),
++            "apply" => Arguments.Parse(args, 1, [.. common, "encoding", "patch", "output", "expect-sha256"], "dry-run"),
++            _ => throw new CliException("usage", $"Unknown command '{command}'. Run wae-cli --help.")
++        };
++
++        var catalog = TriggerCatalog.Load(options["game"], options.MapPath, options["events"], options["actions"]);
++        if (command == "catalog")
++            return ShowCatalog(options, catalog);
++
++        string mapPath = Path.GetFullPath(options.MapPath!);
++        byte[] bytes = File.ReadAllBytes(mapPath);
++        string hash = IniDocument.Sha256(bytes);
++        var document = IniDocument.FromBytes(bytes, options["encoding"]);
++        var mission = new Mission(document, catalog);
++
++        return command switch
++        {
++            "inspect" => Inspect(options, mapPath, hash, document, mission, catalog),
++            "validate" => Validate(mapPath, hash, mission, catalog),
++            _ => Apply(options, mapPath, hash, document, mission, catalog)
++        };
++    }
++
++    private static int ShowCatalog(Arguments options, TriggerCatalog catalog)
++    {
++        string? kind = options["kind"];
++        if (kind is not (null or "event" or "action"))
++            throw new CliException("usage", "--kind must be event or action.");
++
++        int? id = options["id"] is null ? null : options.Number("id", 0);
++        string? query = options["query"];
++        var all = new[] { ("event", catalog.Events), ("action", catalog.Actions) }
++            .Where(pair => kind is null || kind == pair.Item1)
++            .SelectMany(pair => pair.Item2.Values.OrderBy(definition => definition.Id).Select(definition => new
++            {
++                kind = pair.Item1,
++                definition.Id,
++                definition.Key,
++                definition.Name,
++                definition.Description,
++                definition.Available,
++                definition.Parameters
++            }))
++            .Where(item => (id is null || id == item.Id) &&
++                (query is null || item.Name.Contains(query, StringComparison.OrdinalIgnoreCase) ||
++                 item.Key.Contains(query, StringComparison.OrdinalIgnoreCase)))
++            .ToArray();
++
++        return Result(true, 0, new { game = catalog.Profile, results = Page(all, options) });
++    }
++
++    private static int Inspect(Arguments options, string path, string hash, IniDocument document, Mission mission, TriggerCatalog catalog)
++    {
++        string? section = options["section"];
++        string? trigger = options["trigger"];
++        string? id = options["id"];
++        if ((trigger is not null && section is not null) || (id is not null && section is null))
++            throw new CliException("usage", "Use --trigger ID or --section NAME [--id KEY].");
++        if ((options["limit"] is not null || options["offset"] is not null) && (section is null || id is not null))
++            throw new CliException("usage", "--limit and --offset require a section listing.");
++
++        object data;
++        if (trigger is not null)
++        {
++            data = mission.Trigger(trigger);
++        }
++        else if (section is not null)
++        {
++            if (!document.HasSection(section))
++                throw new CliException("section_not_found", $"Section [{section}] does not exist.");
++
++            if (id is null)
++            {
++                data = Page(document.Entries(section).ToArray(), options);
++            }
++            else
++            {
++                string value = document.Get(section, id) ?? throw new CliException("entry_not_found", $"[{section}] {id} does not exist.");
++                data = new { section, key = id, value };
++            }
++        }
++        else
++        {
++            data = mission.Summary();
++        }
++
++        return Result(true, 0, new { path, sha256 = hash, game = catalog.Profile, result = data });
++    }
++
++    private static object Page<T>(T[] items, Arguments options)
++    {
++        int offset = options.Number("offset", 0);
++        int limit = options.Number("limit", 50, 1, 1000);
++
++        return new { total = items.Length, offset, limit, items = items.Skip(offset).Take(limit).ToArray() };
++    }
++
++    private static int Validate(string path, string hash, Mission mission, TriggerCatalog catalog)
++    {
++        var issues = mission.Validate();
++        bool valid = issues.All(issue => issue.Severity != "error");
++
++        return Result(valid, valid ? 0 : 3, new { path, sha256 = hash, game = catalog.Profile, valid, issues });
++    }
++
++    private static int Apply(Arguments options, string source, string hash, IniDocument document, Mission mission, TriggerCatalog catalog)
++    {
++        bool dryRun = options["dry-run"] is not null;
++        string patch = options["patch"] ?? throw new CliException("usage", "apply requires --patch FILE or --patch -.");
++        string? output = options["output"] is string outputPath ? Path.GetFullPath(outputPath) : null;
++        if (!dryRun && output is null)
++            throw new CliException("usage", "apply requires --output NEW_MAP or --dry-run.");
++        if (output is not null)
++            CheckDestination(source, output);
++
++        if (options["expect-sha256"] is string expected)
++        {
++            if (expected.Length != 64 || !expected.All(Uri.IsHexDigit))
++                throw new CliException("usage", "--expect-sha256 must be 64 hexadecimal characters.");
++            if (!hash.Equals(expected, StringComparison.OrdinalIgnoreCase))
++                throw new CliException("source_changed", "The source SHA-256 differs from --expect-sha256.", 4);
++        }
++
++        using var json = patch == "-" ? Console.OpenStandardInput() : File.OpenRead(patch);
++        var changes = new Patch(document, catalog).Apply(json);
++        var issues = mission.Validate();
++        bool valid = issues.All(issue => issue.Severity != "error");
++        byte[]? outputBytes = valid ? document.ToBytes() : null;
++        if (outputBytes is not null && !dryRun)
++            WriteNewFile(output!, outputBytes);
++
++        return Result(valid, valid ? 0 : 3, new
++        {
++            source,
++            sourceSha256 = hash,
++            output,
++            outputSha256 = outputBytes is null ? null : IniDocument.Sha256(outputBytes),
++            game = catalog.Profile,
++            dryRun,
++            written = valid && !dryRun,
++            changes,
++            issues
++        });
++    }
++
++    private static void CheckDestination(string source, string output)
++    {
++        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
++        if (string.Equals(source, output, comparison) || File.Exists(output) || Directory.Exists(output) ||
++            new FileInfo(output).LinkTarget is not null)
++            throw new CliException("output_exists", $"Output already exists: {output}", 4);
++    }
++
++    private static void WriteNewFile(string output, byte[] contents)
++    {
++        string temp = Path.Combine(Path.GetDirectoryName(output)!, ".wae-cli-" + Guid.NewGuid().ToString("N") + ".tmp");
++        try
++        {
++            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
++            {
++                stream.Write(contents);
++                stream.Flush(flushToDisk: true);
++            }
++
++            try
++            {
++                File.Move(temp, output, overwrite: false);
++            }
++            catch (IOException) when (File.Exists(output) || Directory.Exists(output) || new FileInfo(output).LinkTarget is not null)
++            {
++                throw new CliException("output_exists", $"Output already exists: {output}", 4);
++            }
++        }
++        finally
++        {
++            File.Delete(temp);
++        }
++    }
++
++    private static int Result(bool ok, int exitCode, object? data = null, object? error = null)
++    {
++        Console.WriteLine(JsonSerializer.Serialize(new { protocolVersion = 1, ok, data, error }, JsonOptions));
++        return exitCode;
++    }
++
++    private sealed class Arguments(string? mapPath, Dictionary<string, string> options)
++    {
++        public string? MapPath { get; } = mapPath;
++        public string? this[string name] => options.GetValueOrDefault(name);
++
++        public int Number(string name, int fallback, int min = 0, int max = int.MaxValue)
++        {
++            if (this[name] is not string text)
++                return fallback;
++            if (!TriggerCatalog.TryInteger(text, out int number) || number < min || number > max)
++                throw new CliException("usage", $"--{name} must be an integer between {min} and {max}.");
++
++            return number;
++        }
++
++        public static Arguments Parse(string[] args, int expectedPaths, string[] values, params string[] flags)
++        {
++            var options = new Dictionary<string, string>(StringComparer.Ordinal);
++            var paths = new List<string>();
++            bool readOptions = true;
++            for (int index = 1; index < args.Length; index++)
++            {
++                string item = args[index];
++                if (readOptions && item == "--")
++                {
++                    readOptions = false;
++                    continue;
++                }
++
++                if (!readOptions || !item.StartsWith('-'))
++                {
++                    paths.Add(item);
++                    continue;
++                }
++
++                string key = item.StartsWith("--", StringComparison.Ordinal) ? item[2..] : item;
++                bool isFlag = flags.Contains(key, StringComparer.Ordinal);
++                if (!isFlag && !values.Contains(key, StringComparer.Ordinal))
++                    throw new CliException("usage", $"Unknown option '{item}'.");
++                if (!isFlag && (index + 1 >= args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal)))
++                    throw new CliException("usage", $"Missing value for '{item}'.");
++                if (!options.TryAdd(key, isFlag ? "true" : args[++index]))
++                    throw new CliException("usage", $"Duplicate option '{item}'.");
++            }
++
++            if (paths.Count != expectedPaths)
++                throw new CliException("usage", expectedPaths == 0 ? "This command takes no map path." : "This command requires one map path.");
++
++            return new Arguments(paths.SingleOrDefault(), options);
++        }
++    }
++}
+diff --git a/src/MapEditorCli/README.md b/src/MapEditorCli/README.md
+new file mode 100644
+index 0000000000000000000000000000000000000000..6767e8abb74f3a8cddf4e72c663c00e5796831af
+--- /dev/null
++++ b/src/MapEditorCli/README.md
+@@ -0,0 +1,95 @@
++# wae-cli
++
++基于 CnCNet World-Altering Editor 的无界面战役地图 CLI。支持原版《红色警戒 2》、《尤里的复仇》、Tiberian Sun，以及使用同类 Westwood 地图文本格式的 Mod。可在 Windows、Linux 和 macOS 上通过 .NET 8 运行。CLI 使用地图文件作为输入，运行不需要图形界面或游戏安装目录。
++
++## 运行
++
++下载便携包后解压，安装 .NET 8 Runtime，然后运行 `dotnet wae-cli.dll --help`。从源码构建需要 .NET 8 SDK。
++
++```sh
++dotnet build src/MapEditorCli/MapEditorCli.csproj -c Release
++dotnet src/MapEditorCli/bin/Release/net8.0/wae-cli.dll --version
++```
++
++下文假设当前目录包含解压后的 `wae-cli.dll`。在已有地图上编辑任务逻辑。
++
++```sh
++dotnet wae-cli.dll inspect mission.map --game ra2
++dotnet wae-cli.dll inspect mission.map --section TeamTypes --limit 25
++dotnet wae-cli.dll catalog --game ra2 --kind action --query "Create Team"
++dotnet wae-cli.dll schema
++dotnet wae-cli.dll apply mission.map --game ra2 --patch mission.patch.json --dry-run
++dotnet wae-cli.dll apply mission.map --game ra2 --patch mission.patch.json --output mission-edited.map
++dotnet wae-cli.dll inspect mission-edited.map --game ra2 --trigger 01000000
++dotnet wae-cli.dll validate mission-edited.map --game ra2
++```
++
++## 游戏与 Mod
++
++| 参数 | 触发器定义 |
++| --- | --- |
++| `--game ra2` | WAE 红警 2 任务定义，按 EA FinalAlert 2 的 RA2/YR 区分去掉 YR 专用编号 |
++| `--game yr` | WAE 的 YR 配置，包含原版 YR 的事件和动作 |
++| `--game ts` | WAE `tsclient` 的定义，包括配置中列出的扩展。地图能用哪些扩展取决于实际游戏运行时 |
++| `--game auto` | 默认值。对 `.yrm` 使用 YR 定义。其余文件采用 RA2 与 TS 定义一致的触发器条目，避免从 `.map` 或 `.mpr` 扩展名猜游戏 |
++
++Ares、Phobos、Mental Omega 等 Mod 可通过 `--events Events.ini --actions Actions.ini` 提供自己的**完整** WAE 格式定义。两个参数分别覆盖相应目录，亦可单独使用。定义按 WAE 的段落顺序编号，并支持 `IDOverride`。目录列出记录中各参数的位置、类型、缺省值和是否为固定值。可写参数的内容按地图格式填写为字符串。自定义规则、对象和游戏资源需要在目标游戏或 Mod 中验证。
++
++```sh
++dotnet wae-cli.dll catalog --game yr --events ./mod/Events.ini --actions ./mod/Actions.ini --kind event
++```
++
++## Agent 补丁协议
++
++- `inspect` 获取源文件 SHA-256、地图尺寸、任务元数据和各段计数。用 `--section NAME [--id KEY]` 查 INI 段或单条记录，用 `--trigger ID` 同时获取解码结果、原始字段和标签。
++- `catalog` 支持按事件或动作、编号和名称查询。列表命令支持 `--offset` 和 `--limit`，每页最多 1000 条。
++- `schema` 输出补丁 JSON Schema。补丁有 `version: 1` 和按顺序执行的 `operations`。支持 `test`、`set`、`remove`、`set-waypoint`、`upsert-trigger`。`test` 的 `null` 表示条目不存在。完整替换一个触发器时，`upsert-trigger` 一次更新触发器、事件、动作和可选标签。单位、建筑、小队、脚本、任务编队、战役设置等普通 INI 数据可用 `set` 或 `remove` 编辑。
++- `apply --patch -` 从标准输入读取补丁。`--dry-run` 返回改动、诊断和预计输出的 SHA-256。`--expect-sha256` 核对读取到的源快照。实际写入需要新路径，并通过同目录临时文件提交，已经存在的文件会触发冲突。
++- `validate` 检查地图尺寸字段、坐标、触发器记录、标签、局部变量和部分交叉引用。当前定义里缺失的 Mod opcode 会产生警告。完整启动、胜负条件、外部游戏资源、地块和覆盖物压缩数据需要用 WAE 或目标游戏验证。
++- 除帮助文本外，标准输出包含一个 JSON 对象。外层字段固定为 `protocolVersion`、`ok`、`data`、`error`。校验发现的问题位于 `data.issues`，每项包含 `severity`、`code`、`section`、`key` 和 `message`。
++
++| 退出码 | 含义 |
++| --- | --- |
++| 0 | 成功，可能有校验警告 |
++| 2 | 参数、补丁格式、编码或查询输入错误 |
++| 3 | 校验发现错误，输出地图未创建 |
++| 4 | 源哈希、`test` 前置条件或目标路径冲突 |
++| 5 | 文件读写错误 |
++
++输入支持 UTF-8 和带 BOM 的 UTF-16/UTF-32。无 BOM 且无法按 UTF-8 解码时，默认用 ISO-8859-1 保留原字节。编辑 GBK/GB18030 或其他旧编码地图时，传入 `--encoding gb18030` 或相应编码名。局部编辑保留未改动的行、未知字段、压缩地形及缩略图。CLI 当前覆盖已有地图的任务逻辑编辑。地形绘制和生成走 WAE。
++
++## 示例补丁
++
++对一个原版 RA2 地图，用同一份补丁设置下一关，并添加一个在 10 秒后执行地图提示动作的触发器。示例在游戏中显示路径点 25 的信号弹，`(21,21)` 必须位于输入图的范围内，`Americans` 应存在于所用规则。若没有这些条件，按输入地图调整路径点和阵营。
++
++```json
++{
++  "version": 1,
++  "operations": [
++    {"op": "test", "section": "Triggers", "key": "01000000", "value": null},
++    {"op": "set", "section": "Basic", "key": "NextScenario", "value": "followup.map"},
++    {"op": "set-waypoint", "id": 25, "x": 21, "y": 21},
++    {
++      "op": "upsert-trigger",
++      "id": "01000000",
++      "name": "Training flare",
++      "house": "Americans",
++      "events": [{"id": 13, "params": {"P2": "10"}}],
++      "actions": [{"id": 8, "params": {"P7": "Z"}}],
++      "tag": {"id": "01000001", "repeat": 0}
++    }
++  ]
++}
++```
++
++## 验证与来源
++
++```sh
++python3 src/MapEditorCli/tests/smoke.py dotnet src/MapEditorCli/bin/Release/net8.0/wae-cli.dll
++```
++
++项目继承 WAE 的 GPL-3.0-or-later 许可证。CLI 与桌面编辑器复用固定宽度的触发动作解析及等距地图边界检查。WAE 的动作和事件定义通过项目资源嵌入。
++
++- [WAE YR 基线 72b374d](https://github.com/CnCNet/WorldAlteringEditor/tree/72b374d16d319f04f415a43aa19d1a726f7eac71)
++- [WAE TSClient 定义 d73891c](https://github.com/CnCNet/WorldAlteringEditor/tree/d73891c78c55dea95fb53f4a81230dd8b7fd1219/src/TSMapEditor/Config/Default)
++- [EA FinalAlert 2 的原版 RA2 和 YR 区分](https://github.com/electronicarts/CNC_TS_and_RA2_Mission_Editor/blob/6abf0f557469baea73079c6bf6550709e2e3584e/MissionEditor/data/FinalAlert2/FAData.ini)
+diff --git a/src/MapEditorCli/TriggerCatalog.cs b/src/MapEditorCli/TriggerCatalog.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d2c3287092c1e9eca95f64a20746dc76c4b6d968
+--- /dev/null
++++ b/src/MapEditorCli/TriggerCatalog.cs
+@@ -0,0 +1,174 @@
++using System.Globalization;
++using MapEditorLibrary.Models.MapFormat;
++using MapEditorLibrary.Models.Enums;
++
++namespace MapEditorCli;
++
++internal sealed record ParameterDefinition(int Position, string Type, string DefaultValue, bool Fixed);
++internal sealed record OpcodeDefinition(int Id, string Key, string Name, string Description, bool Available, ParameterDefinition[] Parameters);
++internal sealed record TriggerStep(int Id, string? Name, string[] Parameters);
++internal sealed record StepList(TriggerStep[]? Items, string? Issue, bool UnknownOpcode = false);
++
++internal sealed class TriggerCatalog
++{
++    private TriggerCatalog(string profile, Dictionary<int, OpcodeDefinition> events, Dictionary<int, OpcodeDefinition> actions)
++    {
++        Profile = profile;
++        Events = events;
++        Actions = actions;
++    }
++
++    public string Profile { get; }
++    public Dictionary<int, OpcodeDefinition> Events { get; }
++    public Dictionary<int, OpcodeDefinition> Actions { get; }
++
++    public static TriggerCatalog Load(string? game, string? mapPath, string? eventFile, string? actionFile)
++    {
++        game ??= "auto";
++        if (game == "auto" && string.Equals(Path.GetExtension(mapPath), ".yrm", StringComparison.OrdinalIgnoreCase))
++            game = "yr";
++        if (game is not ("auto" or "ra2" or "yr" or "ts"))
++            throw new CliException("usage", "--game must be auto, ra2, yr or ts.");
++
++        var events = LoadKind(game, eventFile, true);
++        var actions = LoadKind(game, actionFile, false);
++
++        return new TriggerCatalog(game, events, actions);
++    }
++
++    private static Dictionary<int, OpcodeDefinition> LoadKind(string game, string? file, bool isEvent)
++    {
++        if (file is not null)
++            return ReadDefinitions(IniDocument.FromBytes(File.ReadAllBytes(file), null), isEvent);
++
++        string name = isEvent ? "Events.ini" : "Actions.ini";
++        var yr = ReadDefinitions(ReadResource("Yr" + name), isEvent);
++        var ts = game is "auto" or "ts" ? ReadDefinitions(ReadResource("Ts" + name), isEvent) : null;
++        // EA's FAData.ini marks events 58–61 and actions 130–145 as requiring YR.
++        int vanillaLimit = isEvent ? (game == "yr" ? 62 : 58) : (game == "yr" ? 146 : 130);
++        var redAlert = yr.Where(pair => pair.Key < vanillaLimit);
++        if (game == "ts")
++            return ts!;
++        if (game == "auto")
++        {
++            redAlert = redAlert.Where(pair => ts!.TryGetValue(pair.Key, out var other) &&
++                pair.Value.Key == other.Key && pair.Value.Parameters.SequenceEqual(other.Parameters));
++        }
++
++        return redAlert.ToDictionary();
++    }
++
++    private static IniDocument ReadResource(string name)
++    {
++        using var stream = typeof(TriggerCatalog).Assembly.GetManifestResourceStream(name);
++        using var buffer = new MemoryStream();
++        stream!.CopyTo(buffer);
++
++        return IniDocument.FromBytes(buffer.ToArray(), null);
++    }
++
++    private static Dictionary<int, OpcodeDefinition> ReadDefinitions(IniDocument ini, bool isEvent)
++    {
++        var result = new Dictionary<int, OpcodeDefinition>();
++        int index = -1;
++        foreach (string name in ini.SectionNames)
++        {
++            index++;
++            if (name == "INISystem")
++                continue;
++
++            string idText = ini.Get(name, "IDOverride") ?? Integer(index);
++            if (!TryInteger(idText, out int id) || id < 0)
++                throw new CliException("invalid_catalog", $"Invalid IDOverride '{idText}' in [{name}].");
++
++            var parameters = new List<ParameterDefinition>();
++            for (int position = 1; position <= (isEvent ? 4 : TriggerActionFormat.ParameterCount); position++)
++            {
++                string type = ini.Get(name, $"P{position}Type") ?? nameof(TriggerParamType.Unused);
++                if (!Enum.TryParse(type, out TriggerParamType parsedType) ||
++                    (!Enum.IsDefined(parsedType) && (int)parsedType >= 0))
++                    throw new CliException("invalid_catalog", $"Unknown parameter type '{type}' in [{name}] P{position}Type.");
++
++                if (isEvent && position > 2 && parsedType == TriggerParamType.Unused)
++                    continue;
++
++                bool fixedValue = (int)parsedType < 0 || parsedType == TriggerParamType.Unused;
++                string defaultValue = "0";
++                if ((int)parsedType < 0)
++                {
++                    bool reverse = !IsFalse(ini.Get(name, $"P{position}ReverseNegative"));
++                    int value = (int)parsedType;
++                    defaultValue = (reverse ? Math.Abs((long)value) : value).ToString(CultureInfo.InvariantCulture);
++                }
++                else if (!isEvent && position == TriggerActionFormat.ParameterCount &&
++                         parsedType is TriggerParamType.Unused or TriggerParamType.WaypointZZ)
++                {
++                    defaultValue = "A";
++                }
++
++                string typeName = (int)parsedType < 0 ? "Constant" : parsedType.ToString();
++                parameters.Add(new ParameterDefinition(position, typeName, defaultValue, fixedValue));
++            }
++
++            var definition = new OpcodeDefinition(id, name, ini.Get(name, "Name") ?? name,
++                ini.Get(name, "Description") ?? string.Empty, !IsFalse(ini.Get(name, "Available")), parameters.ToArray());
++            if (!result.TryAdd(id, definition))
++                throw new CliException("invalid_catalog", $"Duplicate opcode ID {id} in [{name}].");
++        }
++
++        if (result.Count == 0)
++            throw new CliException("invalid_catalog", "The trigger catalog contains no definitions.");
++
++        return result;
++    }
++
++    public StepList Decode(string? csv, bool isEvent)
++    {
++        if (csv is null)
++            return new StepList(null, "Missing record.");
++
++        string[] fields = csv.Split(',');
++        if (!TryInteger(fields[0], out int count) || count < 0 || count > (fields.Length - 1) / (isEvent ? 3 : TriggerActionFormat.FieldCount))
++            return new StepList(null, "Invalid count or incomplete records.");
++
++        var result = new List<TriggerStep>(count);
++        int cursor = 1;
++        for (int index = 0; index < count; index++)
++        {
++            if (cursor >= fields.Length || !TryInteger(fields[cursor], out int opcode) || opcode < 0)
++                return new StepList(null, $"Invalid opcode at record {index + 1}.");
++
++            if (isEvent)
++            {
++                if (!Events.TryGetValue(opcode, out var definition))
++                    return new StepList(null, $"Unknown event opcode {opcode}. Select a game or supply --events to decode its parameter count.", true);
++
++                int countForOpcode = definition.Parameters.Length;
++                if (fields.Length - cursor - 1 < countForOpcode)
++                    return new StepList(null, $"Incomplete parameters for event {opcode} at record {index + 1}.");
++
++                result.Add(new TriggerStep(opcode, definition.Name, fields[(cursor + 1)..(cursor + 1 + countForOpcode)]));
++                cursor += countForOpcode + 1;
++            }
++            else
++            {
++                // Use the same fixed-width decoder as the WAE editor.
++                var action = TriggerActionFormat.Parse(fields, cursor);
++                if (action is null)
++                    return new StepList(null, $"Incomplete parameters for action {opcode} at record {index + 1}.");
++
++                result.Add(new TriggerStep(opcode, Actions.GetValueOrDefault(opcode)?.Name, action.Value.Parameters));
++                cursor += TriggerActionFormat.FieldCount;
++            }
++        }
++
++        return cursor == fields.Length ? new StepList(result.ToArray(), null) : new StepList(null, "Trailing fields after the declared records.");
++    }
++
++    public static bool TryInteger(string text, out int value) =>
++        int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
++
++    public static string Integer(int value) => value.ToString(CultureInfo.InvariantCulture);
++
++    private static bool IsFalse(string? value) => value?.ToLowerInvariant() is "no" or "false" or "0";
++}
+diff --git a/src/MapEditorCli/tests/smoke.py b/src/MapEditorCli/tests/smoke.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..3c895848b48927e7eaed0b3a0c31a135e4b37ffe
+--- /dev/null
++++ b/src/MapEditorCli/tests/smoke.py
+@@ -0,0 +1,188 @@
++"""End-to-end format and transaction checks. Pass the command used to launch wae-cli."""
++import concurrent.futures
++import hashlib
++import json
++from pathlib import Path
++import subprocess
++import sys
++import tempfile
++
++LAUNCH = sys.argv[1:]
++if not LAUNCH:
++    raise SystemExit("Usage: python3 smoke.py dotnet path/to/wae-cli.dll")
++
++
++def run(*args, status=0, patch=None):
++    result = subprocess.run(
++        [*LAUNCH, *map(str, args)],
++        input=json.dumps(patch) if patch is not None else None,
++        encoding="utf-8",
++        capture_output=True,
++    )
++    assert result.returncode == status, (args, result.returncode, result.stdout, result.stderr)
++    assert not result.stderr, result.stderr
++    payload = json.loads(result.stdout)
++    assert payload["protocolVersion"] == 1, payload
++    assert payload["ok"] == (status == 0), payload
++    return payload
++
++
++def plan(*operations):
++    return {"version": 1, "operations": operations}
++
++
++assert run("schema")["data"]["patchSchema"]["properties"]["version"]["const"] == 1
++for game, event_count in (("ra2", 58), ("yr", 62), ("ts", 81)):
++    catalog = run("catalog", "--game", game, "--kind", "event")["data"]["results"]
++    assert catalog["total"] == event_count
++assert run("catalog", "--game", "yr", "--kind", "event", "--id", 60)["data"]["results"]["total"] == 1
++assert run("catalog", "--game", "ra2", "--kind", "event", "--id", 60)["data"]["results"]["total"] == 0
++assert run("catalog", "--game", "ra2", "--kind", "action", "--id", 130)["data"]["results"]["total"] == 0
++ts_parameters = run("catalog", "--game", "ts", "--query", "CompareGlobalWithConstant")["data"]["results"]["items"][0]["parameters"]
++assert len(ts_parameters) == 4
++
++with tempfile.TemporaryDirectory() as directory:
++    root = Path(directory)
++    source = root / "mission.map"
++    output = root / "edited.map"
++    text = (
++        "; 原创测试地图\r\n"
++        "[Basic]\r\n"
++        "Name = 测试任务  ; keep this comment\r\n"
++        "Player=Americans\r\n"
++        "[Map]\r\n"
++        "Size=0,0,40,40\r\n"
++        "LocalSize=2,3,36,34\r\n"
++        "Theater=TEMPERATE\r\n"
++        "[IsoMapPack5]\r\n"
++        "1=EOpaque+MapData/\r\n"
++        "[OverlayPack]\r\n"
++        "1=EOpaque+OverlayData/\r\n"
++        "[CustomSection]\r\n"
++        "Value=原文\r\n"
++        "Other=Preserve the final line"
++    )
++    original = b"\xef\xbb\xbf" + text.encode()
++    source.write_bytes(original)
++
++    info = run("inspect", source)["data"]
++    assert info["game"] == "auto"
++    assert info["sha256"] == hashlib.sha256(original).hexdigest()
++    assert info["result"]["basic"]["name"] == "测试任务"
++    assert info["result"]["packedSections"] == ["IsoMapPack5", "OverlayPack"]
++    paged = run("inspect", source, "--section", "customsection", "--offset", 1, "--limit", 1)["data"]["result"]
++    assert paged["total"] == 2 and paged["items"][0]["key"] == "Other"
++    assert run("validate", source, "--game", "ra2")["data"]["valid"]
++
++    patch = plan(
++        {"op": "test", "section": "basic", "key": "name", "value": "测试任务"},
++        {"op": "set", "section": "Basic", "key": "Name", "value": "测试任务二"},
++        {"op": "set", "section": "Basic", "key": "NextScenario", "value": "followup.map"},
++        {"op": "set-waypoint", "id": 25, "x": 21, "y": 21},
++        {"op": "upsert-trigger", "id": "01000000", "name": "Training zone", "house": "Americans",
++         "events": [{"id": 13, "params": {"P2": "10"}}],
++         "actions": [{"id": 8, "params": {"P7": "Z"}}],
++         "tag": {"id": "01000001", "repeat": 0}},
++        {"op": "set", "section": "CellTags", "key": "21021", "value": "01000001"},
++    )
++
++    planned = run("apply", source, "--game", "ra2", "--patch", "-", "--dry-run",
++                  "--expect-sha256", info["sha256"], "--output", output, patch=patch)["data"]
++    assert not planned["written"] and not output.exists()
++    assert source.read_bytes() == original
++    changed = run("apply", source, "--game", "ra2", "--patch", "-", "--output", output, patch=patch)["data"]
++    assert changed["written"] and len(changed["changes"]) == 8
++    assert changed["outputSha256"] == planned["outputSha256"]
++    assert source.read_bytes() == original
++    assert output.read_bytes().startswith(b"\xef\xbb\xbf; ")
++    assert "Name = 测试任务二  ; keep this comment\r\n".encode() in output.read_bytes()
++    assert b"[IsoMapPack5]\r\n1=EOpaque+MapData/\r\n[OverlayPack]\r\n1=EOpaque+OverlayData/\r\n" in output.read_bytes()
++    assert b"Other=Preserve the final line\r\n\r\n[Waypoints]" in output.read_bytes()
++    assert run("validate", output, "--game", "ra2")["data"]["valid"]
++    details = run("inspect", output, "--game", "ra2", "--trigger", "01000000")["data"]["result"]
++    assert details["events"]["items"][0]["parameters"] == ["0", "10"]
++    assert details["actions"]["items"][0]["parameters"] == ["0", "0", "0", "0", "0", "0", "Z"]
++    assert details["tags"][0]["key"] == "01000001"
++
++    replay = root / "replayed.map"
++    noop = plan(
++        {"op": "remove", "section": "Basic", "key": "Name"},
++        {"op": "test", "section": "Basic", "key": "Name", "value": None},
++        {"op": "set", "section": "basic", "key": "name", "value": "测试任务二"},
++    )
++    run("apply", output, "--game", "ra2", "--patch", "-", "--output", replay, patch=noop)
++    assert replay.read_bytes() == output.read_bytes()
++
++    rejected = root / "rejected.map"
++    error = run("apply", output, "--patch", "-", "--output", rejected, status=4, patch=patch)["error"]
++    assert error["code"] == "test_failed"
++    error = run("apply", source, "--patch", "-", "--output", rejected,
++                "--expect-sha256", "0" * 64, status=4, patch=patch)["error"]
++    assert error["code"] == "source_changed"
++    assert not rejected.exists()
++
++    bad_ref = plan({"op": "remove", "section": "Waypoints", "key": "25"})
++    invalid = run("apply", output, "--game", "ra2", "--patch", "-", "--output", rejected, status=3, patch=bad_ref)["data"]
++    assert any(issue["code"] == "missing_waypoint" for issue in invalid["issues"])
++    assert not rejected.exists()
++    run("apply", source, "--patch", "-", "--output", output, status=4, patch=patch)
++    run("apply", source, "--patch", "-", "--output", source, status=4, patch=patch)
++    if hasattr(Path, "symlink_to") and sys.platform != "win32":
++        symlink = root / "dangling.map"
++        symlink.symlink_to(root / "missing-target.map")
++        run("apply", source, "--patch", "-", "--output", symlink, status=4, patch=patch)
++        assert symlink.is_symlink() and not symlink.exists()
++
++    contest = root / "contest.map"
++    argv = [*LAUNCH, "apply", str(source), "--patch", "-", "--output", str(contest)]
++    with concurrent.futures.ThreadPoolExecutor() as pool:
++        jobs = [pool.submit(subprocess.run, argv, input=json.dumps(plan()), encoding="utf-8", capture_output=True) for _ in range(4)]
++        outcomes = [job.result() for job in jobs]
++    assert sorted(result.returncode for result in outcomes) == [0, 4, 4, 4]
++    assert contest.read_bytes() == original
++    assert not list(root.glob(".wae-cli-*.tmp"))
++
++    duplicate = root / "duplicate.map"
++    duplicate.write_bytes(original + b"\r\n[Basic]\r\nname=second\r\n")
++    ambiguous = plan({"op": "set", "section": "Basic", "key": "Name", "value": "third"})
++    assert run("apply", duplicate, "--patch", "-", "--dry-run", status=2, patch=ambiguous)["error"]["code"] == "ambiguous_entry"
++
++    gb = root / "gb.map"
++    gb_out = root / "gb-edited.map"
++    gb.write_bytes(text.encode("gb18030"))
++    replace_name = plan({"op": "set", "section": "Basic", "key": "Name", "value": "新任务"})
++    run("apply", gb, "--encoding", "gb18030", "--patch", "-", "--output", gb_out, patch=replace_name)
++    assert gb_out.read_bytes() == text.replace("测试任务", "新任务").encode("gb18030")
++    assert run("apply", gb, "--patch", "-", "--dry-run", status=2, patch=replace_name)["error"]["code"] == "unrepresentable_text"
++
++    utf16 = root / "utf16.map"
++    utf16_out = root / "utf16-edited.map"
++    utf16.write_bytes(text.encode("utf-16"))
++    run("apply", utf16, "--patch", "-", "--output", utf16_out, patch=replace_name)
++    assert utf16_out.read_bytes() == text.replace("测试任务", "新任务").encode("utf-16")
++
++    yr = root / "yr.yrm"
++    yr.write_bytes(original)
++    yr_out = root / "yr-edited.yrm"
++    yr_op = {"op": "upsert-trigger", "id": "E0060", "name": "Test techno", "house": "Americans",
++             "events": [{"id": 60, "params": {"P2": "1", "P3": "TESTTYPE"}}], "actions": []}
++    run("apply", yr, "--patch", "-", "--output", yr_out, patch=plan(yr_op))
++    assert run("inspect", yr_out, "--trigger", "E0060")["data"]["result"]["raw"]["events"] == "1,60,2,1,TESTTYPE"
++    unknown = run("validate", yr_out, "--game", "ra2")["data"]["issues"]
++    assert any(issue["code"] == "unknown_event" for issue in unknown)
++
++    ts_out = root / "ts-edited.map"
++    ts_step = {"id": 58, "params": {"P2": "1", "P3": "0", "P4": "1"}}
++    ts_op = {**yr_op, "id": "TS01", "house": "GDI", "events": [ts_step]}
++    ts_variable = {"op": "set", "section": "VariableNames", "key": "1", "value": "TEST_LOCAL,0"}
++    run("apply", source, "--game", "ts", "--patch", "-", "--output", ts_out, patch=plan(ts_variable, ts_op))
++    assert run("inspect", ts_out, "--game", "ts", "--trigger", "TS01")["data"]["result"]["events"]["items"][0]["parameters"] == ["4", "1", "0", "1"]
++
++    custom = root / "Events.ini"
++    custom.write_text("[Custom]\nIDOverride=250\nName=Custom event\nP2Type=Number\nP3Type=Techno\n", encoding="utf-8")
++    custom_op = {**yr_op, "events": [{"id": 250, "params": {"P2": "1", "P3": "TESTTYPE"}}]}
++    custom_map = root / "mod.map"
++    run("apply", source, "--game", "yr", "--events", custom, "--patch", "-", "--output", custom_map, patch=plan(custom_op))
++    assert run("inspect", custom_map, "--events", custom, "--trigger", "E0060")["data"]["result"]["events"]["items"][0]["name"] == "Custom event"
++
++print("wae-cli integration checks passed")
+diff --git a/src/MapEditorLibrary/GameMath/MapCellBounds.cs b/src/MapEditorLibrary/GameMath/MapCellBounds.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d7db4879e18e033292cb47a8d6c8ffe4bfe1d46a
+--- /dev/null
++++ b/src/MapEditorLibrary/GameMath/MapCellBounds.cs
+@@ -0,0 +1,15 @@
++namespace MapEditorLibrary.GameMath;
++
++/// <summary>Tests the bounds of the isometric map, including cells outside its playable rectangle.</summary>
++public static class MapCellBounds
++{
++    public static bool Contains(int width, int height, int x, int y)
++    {
++        long diagonal = (long)x + y;
++        long offset = (long)x - y;
++
++        return x > 0 && y > 0 &&
++               diagonal >= (long)width + 1 && diagonal <= (long)height * 2 + width &&
++               Math.Abs(offset) <= (long)width - 1;
++    }
++}
+diff --git a/src/MapEditorLibrary/Models/Map.cs b/src/MapEditorLibrary/Models/Map.cs
+index e41621b9e48fbf94bef11b7238e8ba5ab66700a2..1ff53b26c35ecfece7d673d14ef3a642842e852a 100644
+--- a/src/MapEditorLibrary/Models/Map.cs
++++ b/src/MapEditorLibrary/Models/Map.cs
+@@ -560,29 +560,7 @@ public class Map : IMap
+ 
+     public bool IsCoordWithinMap(int x, int y) => IsCoordWithinMap(new Point2D(x, y));
+ 
+-    public bool IsCoordWithinMap(Point2D coord)
+-    {
+-        if (coord.X <= 0 || coord.Y <= 0)
+-            return false;
+-
+-        // Filter out cells that would be above (to the north of) the map area
+-        if (coord.X + coord.Y < Size.X + 1)
+-            return false;
+-
+-        // Filter out cells that would be to the right (east) of the map area
+-        if (coord.X - coord.Y > Size.X - 1)
+-            return false;
+-
+-        // Filter out cells that would be to the left (west) of the map area
+-        if (coord.Y - coord.X > Size.X - 1)
+-            return false;
+-
+-        // Filter out cells that would be below (to the south of) the map area
+-        if (coord.Y + coord.X > Size.Y * 2 + Size.X)
+-            return false;
+-
+-        return true;
+-    }
++    public bool IsCoordWithinMap(Point2D coord) => MapCellBounds.Contains(Size.X, Size.Y, coord.X, coord.Y);
+ 
+     public void SetTileData(List<MapTile> tiles, byte defaultLevel = 0, bool overrideExisting = false)
+     {
+diff --git a/src/MapEditorLibrary/Models/MapFormat/TriggerActionFormat.cs b/src/MapEditorLibrary/Models/MapFormat/TriggerActionFormat.cs
+new file mode 100644
+index 0000000000000000000000000000000000000000..a2351c4be141c959af4655a1d8dac3aa25be2352
+--- /dev/null
++++ b/src/MapEditorLibrary/Models/MapFormat/TriggerActionFormat.cs
+@@ -0,0 +1,20 @@
++using System.Globalization;
++
++namespace MapEditorLibrary.Models.MapFormat;
++
++/// <summary>Reads the fixed-width action records shared by TS, RA2 and YR sections.</summary>
++public static class TriggerActionFormat
++{
++    public const int ParameterCount = 7;
++    public const int FieldCount = ParameterCount + 1;
++
++    public static (int Id, string[] Parameters)? Parse(string[] fields, int startIndex)
++    {
++        if (startIndex < 0 || startIndex > fields.Length - FieldCount)
++            return null;
++
++        int id = int.Parse(fields[startIndex], CultureInfo.InvariantCulture);
++
++        return (id, fields[(startIndex + 1)..(startIndex + FieldCount)]);
++    }
++}
+diff --git a/src/MapEditorLibrary/Models/TriggerAction.cs b/src/MapEditorLibrary/Models/TriggerAction.cs
+index 9b475eded4a489277d57124664b2d33ac9b55d3a..5147c31123d620ef211b37ccedea1b2122af97c1 100644
+--- a/src/MapEditorLibrary/Models/TriggerAction.cs
++++ b/src/MapEditorLibrary/Models/TriggerAction.cs
+@@ -1,12 +1,12 @@
+ ﻿using MapEditorLibrary.Misc;
+-using System.Globalization;
++using MapEditorLibrary.Models.MapFormat;
+ 
+ namespace MapEditorLibrary.Models;
+ 
+ public class TriggerAction : ICloneable
+ {
+-    public const int PARAM_COUNT = 7;
+-    public const int INI_VALUE_COUNT = PARAM_COUNT + 1;
++    public const int PARAM_COUNT = TriggerActionFormat.ParameterCount;
++    public const int INI_VALUE_COUNT = TriggerActionFormat.FieldCount;
+ 
+     public TriggerAction()
+     {
+@@ -40,17 +40,11 @@ public class TriggerAction : ICloneable
+ 
+     public static TriggerAction ParseFromArray(string[] array, int startIndex)
+     {
+-        if (startIndex + INI_VALUE_COUNT > array.Length)
++        var record = TriggerActionFormat.Parse(array, startIndex);
++        if (record == null)
+             return null;
+ 
+-        int actionIndex = int.Parse(array[startIndex], CultureInfo.InvariantCulture);
+-
+-        var triggerAction = new TriggerAction();
+-        triggerAction.ActionIndex = actionIndex;
+-        for (int i = 0; i < PARAM_COUNT; i++)
+-            triggerAction.Parameters[i] = array[startIndex + 1 + i];
+-
+-        return triggerAction;
++        return new TriggerAction { ActionIndex = record.Value.Id, Parameters = record.Value.Parameters };
+     }
+ 
+     public void Serialize(MemoryStream memoryStream)
