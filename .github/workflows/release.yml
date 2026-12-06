@@ -1,0 +1,87 @@
+name: Build release package
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Published release tag (for example, v0.1.0)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-package-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+jobs:
+  portable:
+    name: Build, test, and upload portable ZIP
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+
+    steps:
+      - name: Check release tag
+        shell: bash
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Expected a release tag in the form vMAJOR.MINOR.PATCH."
+            exit 1
+          fi
+
+      - name: Check out the tagged source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Publish and test
+        shell: bash
+        run: |
+          dotnet publish src/MapEditorCli/MapEditorCli.csproj -c Release \
+            -p:UseAppHost=false --self-contained false -o "$RUNNER_TEMP/wae-cli-publish"
+          python3 src/MapEditorCli/tests/smoke.py dotnet "$RUNNER_TEMP/wae-cli-publish/wae-cli.dll"
+          version="$(dotnet "$RUNNER_TEMP/wae-cli-publish/wae-cli.dll" --version | jq -er '.data.version')"
+          if [[ "v$version" != "$RELEASE_TAG" ]]; then
+            echo "::error::Built version $version does not match release tag $RELEASE_TAG."
+            exit 1
+          fi
+
+      - name: Package portable binaries and corresponding source
+        shell: bash
+        run: |
+          package_dir="$RUNNER_TEMP/wae-cli-package"
+          mkdir -p "$package_dir"
+          git archive HEAD -- README.md COPYING LICENSE.txt docs src | tar -x -C "$package_dir"
+          for file in wae-cli.dll wae-cli.deps.json wae-cli.runtimeconfig.json; do
+            cp "$RUNNER_TEMP/wae-cli-publish/$file" "$package_dir/"
+          done
+          cd "$package_dir"
+          asset="$RUNNER_TEMP/wae-cli-${RELEASE_TAG#v}.zip"
+          python3 -m zipfile -c "$asset" wae-cli.dll wae-cli.deps.json wae-cli.runtimeconfig.json \
+            README.md COPYING LICENSE.txt docs src
+          python3 -m zipfile -t "$asset"
+
+      - name: Upload the ZIP to GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset_name="wae-cli-${RELEASE_TAG#v}.zip"
+          existing_assets="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" \
+            --json assets --jq '.assets[].name')"
+          if grep -Fxq "$asset_name" <<< "$existing_assets"; then
+            echo "$asset_name is already attached to $RELEASE_TAG."
+            exit 0
+          fi
+          gh release upload "$RELEASE_TAG" "$RUNNER_TEMP/$asset_name" --repo "$GITHUB_REPOSITORY"
