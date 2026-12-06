@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "wae-cli patch v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "operations"],
+  "properties": {
+    "version": { "const": 1 },
+    "operations": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          { "$ref": "#/$defs/test" },
+          { "$ref": "#/$defs/set" },
+          { "$ref": "#/$defs/remove" },
+          { "$ref": "#/$defs/setWaypoint" },
+          { "$ref": "#/$defs/upsertTrigger" }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "identifier": { "type": "string", "pattern": "^[^\\s;=\\[\\]\\u0000](?:[^;=\\[\\]\\r\\n\\u0000]*[^\\s;=\\[\\]\\u0000])?$" },
+    "iniValue": { "type": "string", "pattern": "^(?:[^\\s;\\u0000](?:[^;\\r\\n\\u0000]*[^\\s;\\u0000])?)?$" },
+    "csvField": { "type": "string", "pattern": "^[^\\s,;\\u0000](?:[^,;\\r\\n\\u0000]*[^\\s,;\\u0000])?$" },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "section", "key", "value"],
+      "properties": {
+        "op": { "const": "test" },
+        "section": { "$ref": "#/$defs/identifier" },
+        "key": { "$ref": "#/$defs/identifier" },
+        "value": { "type": ["string", "null"] }
+      }
+    },
+    "set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "section", "key", "value"],
+      "properties": {
+        "op": { "const": "set" },
+        "section": { "$ref": "#/$defs/identifier" },
+        "key": { "$ref": "#/$defs/identifier" },
+        "value": { "$ref": "#/$defs/iniValue" }
+      }
+    },
+    "remove": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "section", "key"],
+      "properties": {
+        "op": { "const": "remove" },
+        "section": { "$ref": "#/$defs/identifier" },
+        "key": { "$ref": "#/$defs/identifier" }
+      }
+    },
+    "setWaypoint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "id", "x", "y"],
+      "properties": {
+        "op": { "const": "set-waypoint" },
+        "id": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "x": { "type": "integer", "minimum": 1, "maximum": 999 },
+        "y": { "type": "integer", "minimum": 1, "maximum": 2147483 }
+      }
+    },
+    "upsertTrigger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "id", "name", "house", "events", "actions"],
+      "properties": {
+        "op": { "const": "upsert-trigger" },
+        "id": { "allOf": [{ "$ref": "#/$defs/identifier" }, { "$ref": "#/$defs/csvField" }] },
+        "name": { "$ref": "#/$defs/csvField" },
+        "house": { "$ref": "#/$defs/csvField" },
+        "linkedTrigger": { "$ref": "#/$defs/csvField", "default": "<none>" },
+        "disabled": { "type": "boolean", "default": false },
+        "easy": { "type": "boolean", "default": true },
+        "normal": { "type": "boolean", "default": true },
+        "hard": { "type": "boolean", "default": true },
+        "transferable": { "type": "boolean", "default": false },
+        "events": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "actions": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+        "tag": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id"],
+          "properties": {
+            "id": { "allOf": [{ "$ref": "#/$defs/identifier" }, { "$ref": "#/$defs/csvField" }] },
+            "name": { "$ref": "#/$defs/csvField" },
+            "repeat": { "type": "integer", "minimum": 0, "maximum": 2, "default": 0 }
+          }
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id"],
+      "properties": {
+        "id": { "type": "integer", "minimum": 0, "maximum": 2147483647 },
+        "params": {
+          "type": "object",
+          "propertyNames": { "pattern": "^P[1-7]$" },
+          "additionalProperties": { "$ref": "#/$defs/csvField" }
+        }
+      }
+    }
+  }
+}

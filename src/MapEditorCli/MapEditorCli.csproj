@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>wae-cli</AssemblyName>
+    <RootNamespace>MapEditorCli</RootNamespace>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../MapEditorLibrary/Models/MapFormat/TriggerActionFormat.cs" Link="Upstream/TriggerActionFormat.cs" />
+    <Compile Include="../MapEditorLibrary/Models/Enums/TriggerParamType.cs" Link="Upstream/TriggerParamType.cs" />
+    <Compile Include="../MapEditorLibrary/GameMath/MapCellBounds.cs" Link="Upstream/MapCellBounds.cs" />
+    <EmbeddedResource Include="../TSMapEditor/Config/Default/Events.ini" LogicalName="YrEvents.ini" />
+    <EmbeddedResource Include="../TSMapEditor/Config/Default/Actions.ini" LogicalName="YrActions.ini" />
+    <EmbeddedResource Include="Catalogs/TsEvents.ini" LogicalName="TsEvents.ini" />
+    <EmbeddedResource Include="Catalogs/TsActions.ini" LogicalName="TsActions.ini" />
+    <EmbeddedResource Include="Patch.schema.json" LogicalName="Patch.schema.json" />
+  </ItemGroup>
+</Project>
