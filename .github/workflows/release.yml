@@ -70,7 +70,7 @@ jobs:
           asset="$RUNNER_TEMP/wae-cli-${RELEASE_TAG#v}.zip"
           sources=(README.md COPYING LICENSE.txt docs src)
           if [[ -f package.json ]]; then
-            sources+=(package.json .agents/skills)
+            sources+=(package.json .agents)
           fi
           python3 -m zipfile -c "$asset" wae-cli.dll wae-cli.deps.json wae-cli.runtimeconfig.json "${sources[@]}"
           python3 -m zipfile -t "$asset"
